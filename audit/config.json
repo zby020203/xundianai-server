@@ -1,9 +1,9 @@
 {
   "paths": {
-    "dataset_root": "D:/Users/Desktop/巡店AI/data",
-    "model_root": "D:/Users/Desktop/巡店AI",
-    "output_dir": "D:/Users/Desktop/巡店AI/audit/outputs",
-    "index_path": "D:/Users/Desktop/巡店AI/audit/outputs/image_index.npz"
+    "dataset_root": "/home/yqsl/桌面/zby/xundian-ai/data",
+    "model_root": "/home/yqsl/桌面/zby/xundian-ai",
+    "output_dir": "/home/yqsl/桌面/zby/xundian-ai/audit/outputs",
+    "index_path": "/home/yqsl/桌面/zby/xundian-ai/audit/outputs/image_index.npz"
   },
   "quality": {
     "min_side": 480,
@@ -14,7 +14,7 @@
   "prescreen": {
     "enabled": true,
     "backbone": "dinov2",
-    "model_path": "../dinov2-base",
+    "model_path": "/home/yqsl/桌面/zby/xundian-ai/dinov2-base",
     "resolution": 224,
     "device": "cpu",
     "head_path": "",
@@ -42,9 +42,9 @@
   },
   "vlm": {
     "api": "openai",
-    "base_url": "http://127.0.0.1:11434/v1",
-    "api_key": "ollama",
-    "model": "qwen3-vl:2b-instruct-ctx3072",
+    "base_url": "http://127.0.0.1:8000/v1",
+    "api_key": "local",
+    "model": "Qwen3.5-4B",
     "timeout": 300,
     "max_tokens": 1500,
     "temperature": 0.1,

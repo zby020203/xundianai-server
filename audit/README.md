@@ -59,7 +59,35 @@ audit/
 └── outputs/
 ```
 
-## 环境
+## 环境（当前：Linux 服务器，conda env `xundian`）
+
+VLM 不再依赖 ollama：服务器用本地权重 `../../model/Qwen3.5-4B` 自建 OpenAI 兼容服务
+（`serving/serve_qwen35.py`，transformers + accelerate）。显卡 Quadro RTX 4000 仅 8GB
+且为 Turing（不支持 BF16），FP16 权重约 8.8GB 放不下整卡，服务按显存预算
+GPU+CPU 混合放置（`--gpu-mem 6.5GiB --cpu-mem 22GiB`）；思考在 chat template 层关闭
+（`enable_thinking=False`），token 预算全部留给 content。
+
+```bash
+PY=/home/yqsl/miniconda3/envs/xundian/bin/python
+
+# 1) 起 VLM 服务（后台，日志 serving/server.log，首次加载约 1~3 分钟）
+bash serving/start_server.sh
+curl http://127.0.0.1:8000/v1/models        # 探活，应返回 Qwen3.5-4B
+
+# 2) 单图端到端（在 audit/ 目录下）
+cd audit && $PY scripts/run_single.py --image images/20251004/central/00987_cur.jpg
+
+# 3) 服务诊断（探活 + 纯文本对照 + 单图判定）
+$PY scripts/_vlm_diag.py
+```
+
+`config.json → vlm` 已指向 `http://127.0.0.1:8000/v1` + `model=Qwen3.5-4B`；
+`paths.*` 已改为服务器绝对路径。判定口径（PROMPT/补偿层/白名单）与本地版完全一致，
+`compensations` 保持全开（Qwen3.5-4B 非微调模型，保守兜底仍适用）。
+下方 Windows/ollama 环境说明为历史归档，坑记录（instruct 变体、思考耗尽预算、
+空响应降级指纹等）对任何后端仍然有效。
+
+## 环境（历史归档：Windows 本机）
 
 用 conda 的 `yolo` 环境（已含 torch/ultralytics/cv2）：
 

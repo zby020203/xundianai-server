@@ -1,29 +1,34 @@
 # =============================================================
-# 巡店AI yolo 环境迁移清单（conda env: yolo, Python 3.11）
-# 导出自本机 C:\Users\YQSL\miniconda3\envs\yolo
+# 巡店AI 服务器环境清单（conda env: xundian, Python 3.11）
+# 服务器：Ubuntu 24.04，Quadro RTX 4000 8GB（Turing），驱动 535 / CUDA 12.2
 # 用法: pip install -r requirements.txt
+# 历史：原导出自 Windows 本机 C:\Users\YQSL\miniconda3\envs\yolo，已按服务器适配
 # =============================================================
 
 # ---- 深度学习核心 ----
-# torch 2.15.0 为 PyPI 默认 Windows CPU 版；如需 CUDA 版请改用:
-#   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu126
-torch==2.15.0
-torchvision==0.29.2
+# 驱动 535 只支持到 CUDA 12.2，PyPI 默认 torch 2.15.0 自带 CUDA 13 运行库会
+# 导致 torch.cuda.is_available()=False；必须钉 cu126 构建（CUDA 12.x 小版本兼容）：
+#   pip install torch==2.14.1+cu126 torchvision==0.29.1+cu126 \
+#       --index-url https://download.pytorch.org/whl/cu126 --extra-index-url https://pypi.org/simple
+torch==2.14.1+cu126
+torchvision==0.29.1+cu126
+# VLM 服务 GPU+CPU 混合放置（device_map=auto）依赖：
+accelerate
 
 # ---- YOLO ----
-# 本机 ultralytics 8.4.215 是从本地源码可编辑安装(-e)的，源码目录:
-#   D:\Users\Desktop\巡店AI\ultralytics-main\ultralytics-main
-# 迁移时二选一:
-#   1) 连同源码目录一起拷贝，然后执行: pip install -e ./ultralytics-main/ultralytics-main
-#   2) 若不需要本地改动，直接装官方发布版: pip install ultralytics==8.4.215
+# 当前架构 detector.enabled=false（链路只留 B 预筛 + A 精判 VLM），ultralytics 非必需。
+# 如需重新启用检测：源码已随仓库迁移，执行
+#   pip install -e ./ultralytics-main/ultralytics-main
+# 并把 audit/config.json 的 detector.enabled 改回 true。
+# 本机原 ultralytics 8.4.215 是从本地源码可编辑安装(-e)的，源码目录:
+#   ./ultralytics-main/ultralytics-main（原 D:\Users\Desktop\巡店AI\ultralytics-main\ultralytics-main）
 # ultralytics==8.4.215
 ultralytics-thop==2.2.5
 ultralytics-platform==0.1.117
 
 # ---- HuggingFace 生态 ----
-# 注意: 本机原装 transformers 4.44.2 与 hub 2.5.0 / tokenizers 0.23.3 存在依赖冲突
-# (pip check 可复现)，迁移清单统一改为 5.26.0，与下列钉版完全兼容。
-# audit 链路不依赖 transformers (backbone.py 走纯 torch+safetensors)，升级无影响。
+# audit 判定链路不依赖 transformers (backbone.py 走纯 torch+safetensors)；
+# transformers 5.26.0 供 serving/serve_qwen35.py 加载 Qwen3.5-4B（需 >=5.x 才支持 qwen3_5）。
 # transformers 5.26.0 要求 Python>=3.11，目标环境务必用 python=3.11 创建。
 transformers==5.26.0
 tokenizers==0.23.3

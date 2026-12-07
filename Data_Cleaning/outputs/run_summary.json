@@ -90,13 +90,13 @@
     },
     "label_dist": {
       "scene": {
-        "pos": 18,
-        "neg": 32
+        "pos": 13,
+        "neg": 37
       },
       "depth": {
-        "pos": 36,
-        "neg": 9,
-        "unknown": 5
+        "unknown": 23,
+        "neg": 14,
+        "pos": 13
       },
       "empty": {
         "neg": 50
@@ -107,9 +107,9 @@
     },
     "retried_failed": 0,
     "stale_rows_pruned": 0,
-    "model": "qwen4-max",
+    "model": "qwen4-35b-a3b",
     "prompt_version": "wash_v3",
     "mode": "random",
-    "csv": "D:\\Users\\Desktop\\巡店AI\\Data_Cleaning\\outputs\\wash_pseudo.csv"
+    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_gateway35b.csv"
   }
 }

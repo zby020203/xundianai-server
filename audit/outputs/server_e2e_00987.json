@@ -1,0 +1,110 @@
+{
+  "status": "ok",
+  "image": "images/20251004/central/00987_cur.jpg",
+  "image_path": "/home/yqsl/桌面/zby/xundian-ai/data/images/20251004/central/00987_cur.jpg",
+  "image_id": "b7c37a84c25460a2",
+  "store_id": "YQWD03177008",
+  "visit_id": null,
+  "verdict": {
+    "label_main": "场景错误",
+    "label_all": [
+      "场景错误"
+    ],
+    "confidence": 0.55,
+    "route": "human",
+    "evidence": [
+      "[scene_error] 场景=other_shelf，不在陈列白名单（饮料货架/饮料冰柜/割箱堆箱/端架）（观察：陈列面周围被大量白色大桶装的必新洗衣液占据，属于洗涤类商品。）"
+    ],
+    "reason": "场景=other_shelf，不在陈列白名单（饮料货架/饮料冰柜/割箱堆箱/端架）（观察：陈列面周围被大量白色大桶装的必新洗衣液占据，属于洗涤类商品。）",
+    "not_evaluated": [
+      "套拍-同店多门店",
+      "套拍-相似图",
+      "空瓶",
+      "纵深不足"
+    ]
+  },
+  "degraded": [
+    "prescreen:head_untrained",
+    "detect:disabled"
+  ],
+  "stages": {
+    "quality": {
+      "width": 1440,
+      "height": 1304,
+      "blur": 860.17,
+      "blurry": false,
+      "composite": false,
+      "composite_corr": 0.397,
+      "moire": 1.523,
+      "too_small": false
+    },
+    "prescreen": {
+      "status": "head_untrained",
+      "pass_through": true,
+      "scores": {},
+      "feature_dim": 768,
+      "degraded": "prescreen:head_untrained"
+    },
+    "detect": {
+      "status": "skipped",
+      "target": "bottle",
+      "bottles": [],
+      "n_bottles": 0,
+      "rows": 0
+    },
+    "retrieval": {
+      "status": "ok(resnet18)",
+      "index_size": 120,
+      "matches": [
+        {
+          "image_path": "images/20251001/central/00009_cur.jpg",
+          "store_id": "YQWD03177008",
+          "store_name": "竹马路老王南玩店",
+          "visit_id": "251001182411673",
+          "date": "2025-10-01",
+          "similarity": 0.8687
+        },
+        {
+          "image_path": "images/20251001/central/00008_cur.jpg",
+          "store_id": "YQWD03177008",
+          "store_name": "竹马路老王南玩店",
+          "visit_id": "251001182411673",
+          "date": "2025-10-01",
+          "similarity": 0.8687
+        },
+        {
+          "image_path": "images/20251001/central/00007_cur.jpg",
+          "store_id": "YQWD03177008",
+          "store_name": "竹马路老王南玩店",
+          "visit_id": "251001182411673",
+          "date": "2025-10-01",
+          "similarity": 0.8687
+        }
+      ]
+    },
+    "vlm": {
+      "around": "陈列面周围被大量白色大桶装的必新洗衣液占据，属于洗涤类商品。",
+      "behind": "前排元气瓶正后方是整齐排列的必新洗衣液大桶。",
+      "empty_obs": "观察前排元气产品，所有瓶身均饱满，液面清晰可见，未发现空瓶。",
+      "scene": "other_shelf",
+      "is_screen": false,
+      "empty_bottle_count": 0,
+      "single_row": true,
+      "confidence": 0.55,
+      "reason": "拍摄角度为俯视，元气产品仅摆有一排且瓶身正对镜头，符合摆拍特征；周围被洗衣液包围，且未见空瓶。",
+      "scene_known": true,
+      "scene_error": true,
+      "depth": "unknown",
+      "scene_override_from": "drink_shelf",
+      "status": "ok",
+      "raw": "```json\n{\n  \"around\": \"陈列面周围被大量白色大桶装的必新洗衣液占据，属于洗涤类商品。\",\n  \"behind\": \"前排元气瓶正后方是整齐排列的必新洗衣液大桶。\",\n  \"empty_obs\": \"观察前排元气产品，所有瓶身均饱满，液面清晰可见，未发现空瓶。\",\n  \"scene\": \"drink_shelf\",\n  \"is_screen\": false,\n  \"empty_bottle_count\": 0,\n  \"single_row\": true,\n  \"confidence\": 0.95,\n  \"reason\": \"拍摄角度为俯视，元气产品仅摆有一排且瓶身正对镜头，"
+    }
+  },
+  "timings": {
+    "quality": 0.033,
+    "prescreen": 0.094,
+    "retrieval": 0.804,
+    "vlm": 87.819,
+    "total": 88.753
+  }
+}

@@ -43,8 +43,8 @@
   "jpeg_quality": 92,
   "wash": {
     "api": {
-      "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-      "model": "qwen4-max",
+      "base_url": "http://10.201.224.25:1111/v1",
+      "model": "qwen4-35b-a3b",
       "api_key_env": "DASHSCOPE_API_KEY",
       "timeout": 120,
       "max_tokens": 1500,
@@ -55,10 +55,17 @@
       "retries": 2
     },
     "sample": {
-      "total": 50,
+      "total": 8165,
       "seed": 42,
-      "mode": "random",
-      "categories": ["empty_bottle", "depth", "scene"]
+      "mode": "stratified",
+      "alloc": {
+        "empty_bottle": 1183,
+        "screen": 882,
+        "scene": 800,
+        "depth": 3000,
+        "blackbox": 500,
+        "negative": 1800
+      }
     },
     "prompt_version": "wash_v3",
     "output_csv": "wash_pseudo.csv",

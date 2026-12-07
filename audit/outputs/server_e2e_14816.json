@@ -1,0 +1,107 @@
+{
+  "status": "ok",
+  "image": "images/20251016/southwest/14816_cur.jpg",
+  "image_path": "/home/yqsl/桌面/zby/xundian-ai/data/images/20251016/southwest/14816_cur.jpg",
+  "image_id": "d2e3ff3f1a8db6fc",
+  "store_id": null,
+  "visit_id": null,
+  "verdict": {
+    "label_main": "正常陈列",
+    "label_all": [],
+    "confidence": 0.5,
+    "route": "auto",
+    "evidence": [
+      "[scene_error] 拍屏幕照片，场景判定不适用"
+    ],
+    "reason": "各阶段均未命中异常规则（本期仅评估启用类别；套拍-同店多门店、套拍-相似图、空瓶、纵深不足 为 not_evaluated）",
+    "not_evaluated": [
+      "套拍-同店多门店",
+      "套拍-相似图",
+      "空瓶",
+      "纵深不足"
+    ]
+  },
+  "degraded": [
+    "prescreen:head_untrained",
+    "detect:disabled"
+  ],
+  "stages": {
+    "quality": {
+      "width": 2400,
+      "height": 1825,
+      "blur": 1510.82,
+      "blurry": false,
+      "composite": true,
+      "composite_corr": 0.9518,
+      "moire": 1.553,
+      "too_small": false
+    },
+    "prescreen": {
+      "status": "head_untrained",
+      "pass_through": true,
+      "scores": {},
+      "feature_dim": 768,
+      "degraded": "prescreen:head_untrained"
+    },
+    "detect": {
+      "status": "skipped",
+      "target": "bottle",
+      "bottles": [],
+      "n_bottles": 0,
+      "rows": 0
+    },
+    "retrieval": {
+      "status": "ok(resnet18)",
+      "index_size": 120,
+      "matches": [
+        {
+          "image_path": "images/20251001/south/00013_cur.jpg",
+          "store_id": "YQWD03750688",
+          "store_name": "燕明百货商场",
+          "visit_id": "251001182407153",
+          "date": "2025-10-01",
+          "similarity": 0.7132
+        },
+        {
+          "image_path": "images/20251001/south/00024_cur.jpg",
+          "store_id": "YQWD03750688",
+          "store_name": "燕明百货商场",
+          "visit_id": "251001182407153",
+          "date": "2025-10-01",
+          "similarity": 0.7132
+        },
+        {
+          "image_path": "images/20251001/south/00022_cur.jpg",
+          "store_id": "YQWD03750688",
+          "store_name": "燕明百货商场",
+          "visit_id": "251001182407153",
+          "date": "2025-10-01",
+          "similarity": 0.7132
+        }
+      ]
+    },
+    "vlm": {
+      "around": "无，画面边缘未显示周围货架或陈列物。",
+      "behind": "被屏幕显示内容遮挡，无法观察。",
+      "empty_obs": "画面中无实物商品，仅显示屏幕上的商品图片，未见空瓶。",
+      "scene": "screen",
+      "is_screen": true,
+      "empty_bottle_count": -1,
+      "single_row": false,
+      "confidence": 0.99,
+      "reason": "画面清晰显示为手机或平板屏幕上的商品展示界面，包含价格标签、UI按钮及摩尔纹，非实物陈列。",
+      "scene_known": true,
+      "scene_error": false,
+      "depth": "unknown",
+      "status": "ok",
+      "raw": "```json\n{\n  \"around\": \"无，画面边缘未显示周围货架或陈列物。\",\n  \"behind\": \"被屏幕显示内容遮挡，无法观察。\",\n  \"empty_obs\": \"画面中无实物商品，仅显示屏幕上的商品图片，未见空瓶。\",\n  \"scene\": \"screen\",\n  \"is_screen\": true,\n  \"empty_bottle_count\": -1,\n  \"single_row\": false,\n  \"confidence\": 0.99,\n  \"reason\": \"画面清晰显示为手机或平板屏幕上的商品展示界面，包含价格标签、UI按钮及摩尔纹，非实物陈列。\"\n}\n```"
+    }
+  },
+  "timings": {
+    "quality": 0.041,
+    "prescreen": 0.096,
+    "retrieval": 0.974,
+    "vlm": 74.852,
+    "total": 75.969
+  }
+}
