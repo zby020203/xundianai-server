@@ -1,0 +1,59 @@
+{
+  "paths": {
+    "dataset_root": "D:/Users/Desktop/巡店AI/data",
+    "model_root": "D:/Users/Desktop/巡店AI",
+    "output_dir": "D:/Users/Desktop/巡店AI/audit/outputs",
+    "index_path": "D:/Users/Desktop/巡店AI/audit/outputs/image_index.npz"
+  },
+  "quality": {
+    "min_side": 480,
+    "blur_threshold": 60.0,
+    "composite_corr_threshold": 0.85,
+    "watermark_top_ratio": 0.15
+  },
+  "prescreen": {
+    "enabled": true,
+    "backbone": "dinov2",
+    "model_path": "../dinov2-base",
+    "resolution": 224,
+    "device": "cpu",
+    "head_path": "",
+    "categories": ["scene_error"],
+    "threshold": 0.5
+  },
+  "detector": {
+    "enabled": false,
+    "weights": "yolo26n.pt",
+    "target": "bottle",
+    "imgsz": 1280,
+    "conf": 0.25,
+    "bottle_class_names": ["bottle"],
+    "device": "cpu"
+  },
+  "embedder": {
+    "backend": "auto",
+    "fallback": "phash",
+    "torchvision_model": "resnet18"
+  },
+  "retrieval": {
+    "top_k": 5,
+    "reuse_similarity": 0.92,
+    "phash_similarity": 0.88
+  },
+  "vlm": {
+    "api": "openai",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "api_key": "ollama",
+    "model": "qwen3-vl:2b-instruct-ctx3072",
+    "timeout": 300,
+    "max_tokens": 1500,
+    "temperature": 0.1,
+    "image_max_side": 1024,
+    "compensations": ["around_override", "behind_to_depth"]
+  },
+  "fusion": {
+    "human_review_confidence": 0.6,
+    "label_priority": ["套拍-相似图", "套拍-同店多门店", "空瓶", "场景错误", "纵深不足", "正常陈列"]
+  },
+  "enabled_categories": ["场景错误"]
+}

@@ -1,0 +1,184 @@
+# ===== 大文件 / 模型权重（可重新下载，不要进版本库）=====
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+*.safetensors
+*.gguf
+*.ckpt
+*.pb
+*.tflite
+*.joblib
+# JAX / TensorFlow 权重封装，本项目只用 PyTorch
+*.msgpack
+*.h5
+# 数组/列式中间产物：特征索引、embedding 缓存等，build_index.py 可再生
+*.npz
+*.npy
+*.parquet
+*.arrow
+# 分词器与预处理附属文件：跟着模型目录走，单独进库没有意义
+# （全是精确文件名，不会误伤 config.json / run_summary.json）
+tokenizer.json
+tokenizer_config.json
+vocab.json
+merges.txt
+special_tokens_map.json
+chat_template.json
+generation_config.json
+preprocessor_config.json
+
+# Ollama 模型本地缓存（GB 级二进制）
+/Qwen-VL-2B/
+/manifests/
+/manifests-v2/
+/metadata/
+# ollama store 的目录形态是固定的，再按结构兜一层，以后 pull 新模型不用回来补规则
+**/blobs/sha256-*
+*.blob
+
+# HuggingFace 本地模型目录（整目录排除，权重与分词器文件均可重新下载）
+/clip-vit-large-patch14/
+/dinov2-base/
+# hf CLI 的缓存目录（HF_HOME）
+/.hf-cache/
+# ⚠ 约定：新增模型一律放仓库根下独立目录，并把目录名登记在这里。
+# 别用 *.json 或 models/ 这类宽规则去盖 —— 会连 Data_Cleaning/config.json 一起误伤。
+/models/
+
+# ===== 原始素材与压缩包 =====
+/zips/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# ===== data/ 一律默认拒绝，只放行不含个人信息的说明与清单 =====
+# 这里是数仓导出的落地点：每次重新导出都会新增带「拜访人 / 工号 / 是否在职」列的表。
+# 逐文件登记黑名单必然漏（旧仓库就是只写了 人员信息.csv，结果同源 Sheet1.csv 照样进了库），
+# 所以改成白名单制：新落地的手工加 !/data/xxx.csv 才进版本库。
+/data/*
+!/data/README.md
+!/data/目录怎么放.md
+!/data/_meta.json
+!/data/check.py
+!/data/Sheet3.csv
+!/data/文件夹张数清单.csv
+
+# ===== Data_Cleaning 产物（代码与表进库，图副本与日志不进）=====
+# 截水印干净图副本 3.87GB，step3 --materialize 可再生，性质同 data/images/
+/Data_Cleaning/canonical/
+# 运行日志（瞬态噪声）：根级历史文件 + logs/ 子目录都要盖住
+# （只写 outputs/*.log 不递归，日志搬进 logs/ 后会重新变成未跟踪文件）
+/Data_Cleaning/outputs/*.log
+/Data_Cleaning/outputs/*.err
+/Data_Cleaning/outputs/logs/
+# 注：outputs/wash_archive/ 故意不排除——里面是花过 API 额度的历史口径基线
+# （CSV + 原始响应 JSONL），不可再生且是 A/B 对比依据，性质同已跟踪的 outputs 表。
+# 临时探针/分析脚本（下划线开头，用完即删）：防止 git add -A 把 scratch 文件带进历史
+/Data_Cleaning/_*.py
+/audit/scripts/_*.py
+# 注：audit/scripts/_calibrate.py、_vlm_diag.py 早在规则补上之前就已进历史并被跟踪，
+# .gitignore 对已跟踪文件无效，要真正移出得 git rm --cached audit/scripts/_calibrate.py
+
+# ===== 运行日志与一次性产物（全局兜底）=====
+# 原来只在 Data_Cleaning/outputs/ 下生效；在服务器上跑长任务会在任意位置落 .log/.err
+*.log
+*.err
+nohup.out
+*.tmp
+*.bak
+# Excel/Office 打开 csv 同目录生成的锁文件
+~$*
+
+# ===== 训练 / 微调产出（接 LLaMA-Factory、ultralytics 时会写进仓库）=====
+/saves/
+/runs/
+/wandb/
+trainer_log.jsonl
+ultralytics/
+
+# ===== 第三方源码（不是本项目代码，建议改用 git submodule）=====
+/ultralytics-main/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+_build/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ===== 虚拟环境 =====
+.venv/
+venv/
+env/
+ENV/
+
+# ===== 测试 / 覆盖率 / lint 缓存 =====
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# ===== 临时缓存目录 =====
+.cache/
+
+# ===== Jupyter =====
+.ipynb_checkpoints/
+
+# ===== 密钥与本地配置（绝不上传）=====
+.env
+.env.*
+# 模板文件不含真 key，要进库给协作者参考（必须排在 .env.* 之后才生效）
+!.env.example
+*.key
+*.pem
+secrets/
+credentials.json
+*_local.json
+*.local
+
+# ===== 个人信息 / 隐私数据（不上传）=====
+# ⚠ 判定标准是「内容里有没有拜访人字段」，不是文件名。
+# 旧仓库只按文件名排了 人员信息.csv，结果同源导出的 Sheet1.csv / 摆拍*.csv / 正常巡店.csv
+# 等 10 张表全部进了 GitHub：1703 名真实拜访人的 姓名 / 拜访人id / 工号 / 是否在职 /
+# 所属经销商，外加 7346 个门店名。**而仓库当前是 public**，先改 private 再谈别的。
+data/人员信息.csv
+#
+# 仍然保持跟踪的含姓名派生表（算法依赖、不可再生，所以没排除）：
+#   audit/labels.csv                          20K   拜访人
+#   audit/outputs/train.csv                   20K   拜访人
+#   Data_Cleaning/outputs/master_labels.csv   11M   visitor / store_name / dept4
+#     ↑ 英文表头，按中文关键词扫描会漏掉，实际就是同一批真实姓名
+# → 只要这三张表还在库里，本仓库就必须永久 private；
+#   将来要开源或加协作者，先把上述列做哈希脱敏，再放开跟踪。
+
+# ===== 数据库 / 派生索引（由脚本重新生成）=====
+*.db
+*.sqlite
+*.sqlite3
+# （*.npz 已在上面全局排除，这两行留着是为了说明这两个文件是什么）
+audit/outputs/image_index.npz
+audit/outputs/image_index.npz.meta.json
+
+# ===== 操作系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# ===== 编辑器 =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

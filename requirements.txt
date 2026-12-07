@@ -1,0 +1,95 @@
+# =============================================================
+# 巡店AI yolo 环境迁移清单（conda env: yolo, Python 3.11）
+# 导出自本机 C:\Users\YQSL\miniconda3\envs\yolo
+# 用法: pip install -r requirements.txt
+# =============================================================
+
+# ---- 深度学习核心 ----
+# torch 2.15.0 为 PyPI 默认 Windows CPU 版；如需 CUDA 版请改用:
+#   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu126
+torch==2.15.0
+torchvision==0.29.2
+
+# ---- YOLO ----
+# 本机 ultralytics 8.4.215 是从本地源码可编辑安装(-e)的，源码目录:
+#   D:\Users\Desktop\巡店AI\ultralytics-main\ultralytics-main
+# 迁移时二选一:
+#   1) 连同源码目录一起拷贝，然后执行: pip install -e ./ultralytics-main/ultralytics-main
+#   2) 若不需要本地改动，直接装官方发布版: pip install ultralytics==8.4.215
+# ultralytics==8.4.215
+ultralytics-thop==2.2.5
+ultralytics-platform==0.1.117
+
+# ---- HuggingFace 生态 ----
+# 注意: 本机原装 transformers 4.44.2 与 hub 2.5.0 / tokenizers 0.23.3 存在依赖冲突
+# (pip check 可复现)，迁移清单统一改为 5.26.0，与下列钉版完全兼容。
+# audit 链路不依赖 transformers (backbone.py 走纯 torch+safetensors)，升级无影响。
+# transformers 5.26.0 要求 Python>=3.11，目标环境务必用 python=3.11 创建。
+transformers==5.26.0
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface_hub==2.5.0
+hf-xet==1.8.0
+regex==2026.11.30
+
+# ---- 视觉 / 科学计算 ----
+opencv-python==5.1.0.95
+pillow==13.0.0
+numpy==2.4.6
+pandas==3.1.1
+polars==2.1.0
+polars-runtime-32==2.1.0
+matplotlib==3.11.2
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.68.0
+kiwisolver==1.5.1
+pyparsing==3.3.3
+python-dateutil==4.0.0
+openpyxl==3.1.5
+et_xmlfile==2.0.0
+psutil==7.2.2
+nvidia-ml-py==13.615.71
+
+# ---- 网络 / HTTP ----
+requests==2.34.2
+urllib3==2.8.0
+certifi==2026.10.23
+charset-normalizer==3.5.2
+idna==3.20
+httpx==0.28.1
+httpcore==1.0.9
+httpx2==2.17.0
+httpcore2==2.17.0
+h11==0.16.0
+anyio==4.16.0
+truststore==0.10.5
+
+# ---- 基础工具 / 其余依赖 ----
+PyYAML==6.0.4
+tqdm==4.70.1
+filelock==4.2.12
+fsspec==2026.9.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+networkx==3.6.1
+sympy==1.14.0
+mpmath==1.3.0
+typing_extensions==4.16.0
+typing-inspection==0.4.5
+packaging==26.3
+pydantic==2.14.4
+pydantic_core==2.50.5
+annotated-types==0.8.0
+annotated-doc==0.0.7
+click==8.5.1
+typer==0.29.3
+shellingham==1.5.4
+rich==15.0.0
+Pygments==2.21.0
+markdown-it-py==4.3.0
+mdurl==0.1.2
+colorama==0.4.6
+tomlkit==0.15.3
+kernels==0.19.1
+tzdata==2026.6

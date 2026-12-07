@@ -1,0 +1,65 @@
+# ============================================================
+# 换行符与文件类型策略
+# 目的：代码在 Windows 本地与 Linux 服务器之间双向 push/pull 时，
+#      不再出现「每一行都被改过」的整文件假差异。
+# eol=lf 会同时约束工作区，优先级高于 Windows 侧的 core.autocrlf，
+# 因此本地 clone 出来也是 LF，两边彻底对齐。
+# ============================================================
+
+* text=auto eol=lf
+
+# ---------- 代码与配置 ----------
+*.py    text eol=lf
+*.json  text eol=lf
+*.jsonl text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.sh    text eol=lf
+*.example text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# ---------- 数据表 ----------
+# 保留 LF；忽略首尾空白差异，让重新生成的表在 log -p 里更易读
+*.csv   text eol=lf
+*.tsv   text eol=lf
+
+# ---------- 二进制：永不转换、不进 diff ----------
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.webp       binary
+*.bmp        binary
+*.tif        binary
+*.tiff       binary
+*.mp4        binary
+*.avi        binary
+*.pdf        binary
+
+*.pt         binary
+*.pth        binary
+*.onnx       binary
+*.engine     binary
+*.trt        binary
+*.safetensors binary
+*.gguf       binary
+*.ckpt       binary
+*.bin        binary
+*.npz        binary
+*.npy        binary
+*.h5         binary
+*.msgpack    binary
+*.joblib     binary
+
+*.db         binary
+*.sqlite     binary
+*.sqlite3    binary
+*.zip        binary
+*.gz         binary
+*.bz2        binary
+*.xz         binary
+*.tar        binary
+*.7z         binary
+*.rar        binary

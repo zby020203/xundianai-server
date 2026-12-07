@@ -1,0 +1,110 @@
+{
+  "status": "ok",
+  "image": "images/20251004/central/00987_cur.jpg",
+  "image_path": "D:\\Users\\Desktop\\巡店AI\\data\\images/20251004/central/00987_cur.jpg",
+  "image_id": "b7c37a84c25460a2",
+  "store_id": null,
+  "visit_id": null,
+  "verdict": {
+    "label_main": "场景错误",
+    "label_all": [
+      "场景错误"
+    ],
+    "confidence": 0.55,
+    "route": "human",
+    "evidence": [
+      "[scene_error] 场景=other_shelf，不在陈列白名单（饮料货架/饮料冰柜/割箱堆箱/端架）（观察：陈列面周围是洗衣液大瓶装，无其他元气产品）"
+    ],
+    "reason": "场景=other_shelf，不在陈列白名单（饮料货架/饮料冰柜/割箱堆箱/端架）（观察：陈列面周围是洗衣液大瓶装，无其他元气产品）",
+    "not_evaluated": [
+      "套拍-同店多门店",
+      "套拍-相似图",
+      "空瓶",
+      "纵深不足"
+    ]
+  },
+  "degraded": [
+    "prescreen:head_untrained",
+    "detect:disabled"
+  ],
+  "stages": {
+    "quality": {
+      "width": 1440,
+      "height": 1304,
+      "blur": 860.17,
+      "blurry": false,
+      "composite": false,
+      "composite_corr": 0.397,
+      "moire": 1.523,
+      "too_small": false
+    },
+    "prescreen": {
+      "status": "head_untrained",
+      "pass_through": true,
+      "scores": {},
+      "feature_dim": 768,
+      "degraded": "prescreen:head_untrained"
+    },
+    "detect": {
+      "status": "skipped",
+      "target": "bottle",
+      "bottles": [],
+      "n_bottles": 0,
+      "rows": 0
+    },
+    "retrieval": {
+      "status": "ok(resnet18)",
+      "index_size": 120,
+      "matches": [
+        {
+          "image_path": "images/20251001/central/00009_cur.jpg",
+          "store_id": "YQWD03177008",
+          "store_name": "竹马路老王南玩店",
+          "visit_id": "251001182411673",
+          "date": "2025-10-01",
+          "similarity": 0.8687
+        },
+        {
+          "image_path": "images/20251001/central/00008_cur.jpg",
+          "store_id": "YQWD03177008",
+          "store_name": "竹马路老王南玩店",
+          "visit_id": "251001182411673",
+          "date": "2025-10-01",
+          "similarity": 0.8687
+        },
+        {
+          "image_path": "images/20251001/central/00007_cur.jpg",
+          "store_id": "YQWD03177008",
+          "store_name": "竹马路老王南玩店",
+          "visit_id": "251001182411673",
+          "date": "2025-10-01",
+          "similarity": 0.8687
+        }
+      ]
+    },
+    "vlm": {
+      "around": "陈列面周围是洗衣液大瓶装，无其他元气产品",
+      "behind": "前排元气瓶正后方是洗衣液大瓶装，无其他品牌产品",
+      "empty_obs": "陈列面有无液体的透明空瓶，共10支，其中10支为空瓶，液面线清晰可见，瓶口敞开/瓶身压瘪的有0支",
+      "scene": "other_shelf",
+      "is_screen": false,
+      "empty_bottle_count": 10,
+      "single_row": true,
+      "confidence": 0.55,
+      "reason": "陈列面为元气产品，摆拍陈列，单排等距正对镜头，空瓶数为10，液面线清晰可见，符合空瓶判据",
+      "scene_known": true,
+      "scene_error": true,
+      "depth": "no",
+      "scene_override_from": "drink_freezer",
+      "status": "ok",
+      "raw": "{\n  \"around\": \"陈列面周围是洗衣液大瓶装，无其他元气产品\",\n  \"behind\": \"前排元气瓶正后方是洗衣液大瓶装，无其他品牌产品\",\n  \"empty_obs\": \"陈列面有无液体的透明空瓶，共10支，其中10支为空瓶，液面线清晰可见，瓶口敞开/瓶身压瘪的有0支\",\n  \"scene\": \"drink_freezer\",\n  \"is_screen\": false,\n  \"empty_bottle_count\": 10,\n  \"single_row\": true,\n  \"confidence\": 0.95,\n  \"reason\": \"陈列面为元气产品，摆拍陈列，单排等距正对镜"
+    }
+  },
+  "timings": {
+    "quality": 0.089,
+    "prescreen": 0.305,
+    "retrieval": 5.622,
+    "vlm": 59.346,
+    "total": 65.368
+  }
+}
