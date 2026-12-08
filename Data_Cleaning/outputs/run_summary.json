@@ -86,23 +86,20 @@
   },
   "step5_wash": {
     "stats": {
-      "ok": 50
+      "ok": 1
     },
     "label_dist": {
       "scene": {
-        "pos": 13,
-        "neg": 37
+        "pos": 1
       },
       "depth": {
-        "unknown": 23,
-        "neg": 14,
-        "pos": 13
+        "unknown": 1
       },
       "empty": {
-        "neg": 50
+        "neg": 1
       },
       "screen": {
-        "neg": 50
+        "neg": 1
       }
     },
     "retried_failed": 0,
@@ -110,6 +107,7 @@
     "model": "qwen4-35b-a3b",
     "prompt_version": "wash_v3",
     "mode": "random",
-    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_gateway35b.csv"
+    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_selftest.csv",
+    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_100836_qwen4-35b-a3b_random_selftest"
   }
 }

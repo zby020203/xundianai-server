@@ -528,12 +528,39 @@ def main() -> int:
         if retried:
             log.info("[resume] 上次失败 %s 张 → 本次重跑（已从 CSV 清出 %s 条旧失败行）",
                      retried, dropped)
+    # 每次运行独立产物目录：总账(主CSV/JSONL)继续承担断点续洗/版本归档/下游join，
+    # runs/<时间>_<模型>_<模式>/ 只装本次增量与配置快照，便于溯源、区分与清理。
+    run_ts = time.strftime("%Y%m%d_%H%M%S")
+    safe_mode = mode.replace(":", "_")
+    run_name = f"{run_ts}_{api['model']}_{safe_mode}" + (f"_{args.tag}" if args.tag else "")
+    run_dir = common.OUTPUTS / "runs" / run_name
+    run_dir.mkdir(parents=True, exist_ok=True)
+    inc_csv_path = run_dir / "increment.csv"
+    inc_jsonl_path = run_dir / "increment.jsonl"
+    run_meta = {
+        "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "command": sys.argv,
+        "model": api["model"],
+        "prompt_version": cur_ver,
+        "mode": mode,
+        "tag": args.tag or "",
+        "sample_planned": len(valid),
+        "stratum_dist": dict(Counter(r.get("stratum") for r in valid)),
+        "ledger_csv": str(csv_path),
+        "ledger_jsonl": str(jsonl_path),
+        "wash_config": cfg,
+    }
+
     new_file = not csv_path.exists() or args.no_resume
     fcsv = open(csv_path, "w" if args.no_resume else "a", encoding="utf-8-sig", newline="")
     writer = csv.DictWriter(fcsv, fieldnames=CSV_FIELDS)
     if new_file:
         writer.writeheader()
     fjsonl = open(jsonl_path, "w" if args.no_resume else "a", encoding="utf-8")
+    fcsv_inc = open(inc_csv_path, "w", encoding="utf-8-sig", newline="")
+    writer_inc = csv.DictWriter(fcsv_inc, fieldnames=CSV_FIELDS)
+    writer_inc.writeheader()
+    fjsonl_inc = open(inc_jsonl_path, "w", encoding="utf-8")
 
     stats = Counter()
     label_dist = {k: Counter() for k in ("scene", "depth", "empty", "screen")}
@@ -586,17 +613,34 @@ def main() -> int:
                     label_dist[k]["unknown" if v == "" else ("pos" if v == 1 else "neg")] += 1
             writer.writerow(row)
             fcsv.flush()
-            fjsonl.write(json.dumps({"image_id": iid, "stratum": r.get("stratum"),
-                                     "status": status, "model": api["model"],
-                                     "prompt_version": cur_ver,
-                                     "raw": res.get("raw", ""),
-                                     "parsed": res.get("parsed", {})}, ensure_ascii=False) + "\n")
+            writer_inc.writerow(row)
+            fcsv_inc.flush()
+            jline = json.dumps({"image_id": iid, "stratum": r.get("stratum"),
+                                "status": status, "model": api["model"],
+                                "prompt_version": cur_ver,
+                                "raw": res.get("raw", ""),
+                                "parsed": res.get("parsed", {})}, ensure_ascii=False) + "\n"
+            fjsonl.write(jline)
             fjsonl.flush()
+            fjsonl_inc.write(jline)
+            fjsonl_inc.flush()
             if delay > 0:
                 time.sleep(delay)
     finally:
         fcsv.close()
         fjsonl.close()
+        fcsv_inc.close()
+        fjsonl_inc.close()
+
+    run_meta.update({
+        "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "stats": dict(stats),
+        "label_dist": {k: dict(c) for k, c in label_dist.items()},
+        "retried_failed": retried,
+        "stale_rows_pruned": dropped,
+    })
+    with open(run_dir / "run_meta.json", "w", encoding="utf-8") as f:
+        json.dump(run_meta, f, ensure_ascii=False, indent=2)
 
     print("=" * 60)
     print(f"洗数据完成：{dict(stats)}")
@@ -608,13 +652,14 @@ def main() -> int:
         print(f"  {k:8s}: {dict(c)}")
     print(f"伪标签 CSV : {csv_path}")
     print(f"原始响应   : {jsonl_path}")
+    print(f"本次运行目录: {run_dir}")
     print("提醒：这是训练伪标签，不是评估真值；评估集须人工签认，严禁拿本输出自评。")
     common.bump_summary("step5_wash", {
         "stats": dict(stats),
         "label_dist": {k: dict(c) for k, c in label_dist.items()},
         "retried_failed": retried, "stale_rows_pruned": dropped,
         "model": api["model"], "prompt_version": cfg.get("prompt_version", PROMPT_VERSION),
-        "mode": mode, "csv": str(csv_path),
+        "mode": mode, "csv": str(csv_path), "run_dir": str(run_dir),
     })
     return 0
 
