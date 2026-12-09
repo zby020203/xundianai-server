@@ -86,28 +86,38 @@
   },
   "step5_wash": {
     "stats": {
-      "ok": 1
+      "ok": 8108,
+      "skipped": 54,
+      "parse_error": 3
     },
     "label_dist": {
       "scene": {
-        "pos": 1
+        "pos": 2064,
+        "unknown": 555,
+        "neg": 5489
       },
       "depth": {
-        "unknown": 1
+        "pos": 4324,
+        "unknown": 1644,
+        "neg": 2140
       },
       "empty": {
-        "neg": 1
+        "neg": 7541,
+        "unknown": 555,
+        "pos": 12
       },
       "screen": {
-        "neg": 1
+        "neg": 7518,
+        "pos": 555,
+        "unknown": 35
       }
     },
     "retried_failed": 0,
     "stale_rows_pruned": 0,
-    "model": "qwen4-35b-a3b",
+    "model": "qwen4-max",
     "prompt_version": "wash_v3",
-    "mode": "random",
-    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_selftest.csv",
-    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_100836_qwen4-35b-a3b_random_selftest"
+    "mode": "stratified",
+    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo.csv",
+    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified"
   }
 }

@@ -307,6 +307,7 @@ $py = "C:\Users\YQSL\miniconda3\envs\yolo\python.exe"
 | `base_url` | 服务地址。带不带 `/v1`、带不带尾斜杠都行，内部会归一；旧 `host` 键仍兼容 |
 | `api_key` | Ollama 忽略但要求非空；vLLM 启动带 `--api-key` 或走云端网关时填真值 |
 | `max_tokens` | 输出预算（旧名 `num_predict` 仍兼容读取） |
+| `prompt_path` | 问卷文件路径（含 `prompt_version` + `prompt` 的 JSON）。空=包内默认 `audit/prompt_vlm.json`；训练数据脚本 import 同一份，改问卷只改这一处 |
 | `num_ctx` | **只在 `api=ollama` 时逐请求生效**；`openai` 模式下会告警。本机走 `openai`，上下文由派生模型 `-ctx3072` 携带，故此键已删 |
 
 搬到服务器（例：vLLM 起微调模型）只改这几行：
@@ -349,9 +350,12 @@ $py = "C:\Users\YQSL\miniconda3\envs\yolo\python.exe"
 补丁反而有害——模型正确报 `drink_shelf`、`around` 如实提到邻接洗涤区，覆写会把 scene 改成
 `other_shelf` 并把置信度压到 0.55，**把修好的模型拖回复核**。
 
-⚠️ **关掉 `behind_to_depth` 必须同步改 PROMPT**：当前 PROMPT 只让模型输出 `behind` 自由文本，
-没有 `depth` 字段。补偿一关，`depth` 走"模型自报枚举"分支，模型没报就恒为 `unknown` →
-纵深规则不判（不会误定罪，但召回会掉）。新模型要直接输出 `depth=yes/no/unknown`。
+⚠️ **关掉 `behind_to_depth` 的前提是微调模型已按当前问卷训过**：问卷自 `vlm_v2_full` 起
+已含 `depth=yes/no/unknown` 字段（`audit/prompt_vlm.json` 单一来源，含版本号，
+训练数据转换脚本 `Data_Cleaning/step6_build_sft.py` 与推理 import 同一份）。
+补偿开启时模型自报 depth 被 behind 推导覆盖（现网行为不变）；补偿一关，
+`depth` 走"模型自报枚举"分支，未微调模型没学过该字段会恒为 `unknown` →
+纵深规则不判（不会误定罪，但召回会掉）。
 
 场景白名单推导（`scene_error`）是业务共识，**不受开关影响**，永远生效。
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import time
 from io import BytesIO
@@ -54,23 +55,28 @@ _SCENE_ALIASES = {
     "warehouse": "storage",
 }
 
-PROMPT = """你是零售巡店的图像审核员。先观察后结论，看不到的填 unknown，禁止猜测。
-注意：摆拍陈列往往恰恰表现为“单排、等距、正对镜头”，整齐不是合格依据。
-元气森林产品：气泡水、外星人电解质水、维C水、维B水、冰茶、好望水。
-空瓶判据：饮料本身是透明液体；密封透明瓶默认判有液体，仅当液面线清晰可见（液面低于瓶肩）或瓶口敞开/瓶身压瘪才计空瓶。
+# PROMPT 单一事实来源：本文件同目录 prompt_vlm.json（含 prompt_version）。
+# 训练数据转换脚本（Data_Cleaning/step6_build_sft.py）import 同一份 PROMPT/PROMPT_VERSION，
+# 保证训练与推理是同一张问卷。改问卷只改 json 文件并升级 prompt_version；
+# vlm_v2_full 已含 depth 字段（最终完整形态）：behind_to_depth 补偿开启时模型自报的
+# depth 会被推导覆盖（现网行为不变），微调模型上线关补偿后自报字段直接生效。
+PROMPT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompt_vlm.json")
 
-只输出 JSON，字段按序：
-1. around：一句话，陈列面周围是什么非元气商品（零食/文具/洗涤/烟酒/母婴/餐具/无…）
-2. behind：一句话，前排元气瓶正后方是什么（仍是元气产品/其他品牌产品/空层板/被挡看不清）
-3. empty_obs：一句话，陈列面有无无液体的透明空瓶、约几支；写实际观察
-4. scene：枚举 drink_shelf(饮料货架内)/drink_freezer(冰柜柜体内部,含他司;冰柜顶/盖上摆瓶不算)/case_display(割箱堆箱)/endcap/snack_shelf/other_shelf(文具/洗涤/烟酒/母婴等非饮料货架)/counter/table(餐区或冰柜顶桌面)/outdoor/storage/screen/other/unknown
-5. is_screen：拍屏幕/翻拍=true（UI、状态栏、机身边框、摩尔纹、拼接缝）
-6. empty_bottle_count：整数，依据 empty_obs；没有=0，看不清=-1
-7. single_row：元气只摆一排等距正对镜头=true
-8. confidence：0到1
-9. reason：一句中文总结"""
 
-_JSON_HINT = '{"around":"...","behind":"...","empty_obs":"...","scene":"drink_shelf","is_screen":false,"empty_bottle_count":0,"single_row":false,"confidence":0.8,"reason":"..."}'
+def load_prompt(path: str = "") -> tuple:
+    """读问卷文件，返回 (prompt 文本, prompt_version)。空路径=包内默认问卷。"""
+    p = path or PROMPT_FILE
+    with open(p, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    text = str(data.get("prompt") or "").strip()
+    if not text:
+        raise ValueError(f"问卷文件 prompt 字段为空: {p}")
+    return text, str(data.get("prompt_version") or "").strip() or "unversioned"
+
+
+PROMPT, PROMPT_VERSION = load_prompt()
+
+_JSON_HINT = '{"around":"...","behind":"...","depth":"unknown","empty_obs":"...","scene":"drink_shelf","is_screen":false,"empty_bottle_count":0,"single_row":false,"confidence":0.8,"reason":"..."}'
 
 
 def _b64(im: Image.Image, max_side: int = 768) -> str:
@@ -106,6 +112,9 @@ class VLMClient:
         self.status = "not_called"
         # 缺陷补偿开关：缺省全开（当前 2B）；微调模型上线置 config.vlm.compensations=[]。
         self.compensations = compensate.resolve(cfg.get("compensations"))
+        # 问卷：缺省用包内 prompt_vlm.json；config.vlm.prompt_path 可指向另一份问卷文件
+        # （与训练数据同源切换）。版本号打进日志，验收时核对模型训的是哪张卷子。
+        self.prompt, self.prompt_version = load_prompt(str(cfg.get("prompt_path") or "").strip())
 
         api = str(cfg.get("api", "openai")).strip().lower()
         if api not in APIS:
@@ -128,8 +137,8 @@ class VLMClient:
                         "Ollama 请在启动服务前设 OLLAMA_CONTEXT_LENGTH=%s（或 ollama create 派生模型），"
                         "vLLM 请用 --max-model-len；要逐请求控制就改 api=ollama",
                         self.num_ctx, self.num_ctx)
-        log.info("[vlm] 传输=%s endpoint=%s model=%s max_tokens=%s",
-                 self.api, self.endpoint, self.model, self.max_tokens)
+        log.info("[vlm] 传输=%s endpoint=%s model=%s max_tokens=%s prompt_version=%s",
+                 self.api, self.endpoint, self.model, self.max_tokens, self.prompt_version)
 
     @property
     def endpoint(self) -> str:
@@ -155,7 +164,7 @@ class VLMClient:
             return {
                 "model": self.model,
                 "messages": [{"role": "user", "content": [
-                    {"type": "text", "text": PROMPT},
+                    {"type": "text", "text": self.prompt},
                     {"type": "image_url",
                      "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
                 ]}],
@@ -170,7 +179,7 @@ class VLMClient:
             options["num_ctx"] = int(self.num_ctx)
         return {
             "model": self.model,
-            "messages": [{"role": "user", "content": PROMPT, "images": [b64]}],
+            "messages": [{"role": "user", "content": self.prompt, "images": [b64]}],
             "stream": False,
             "format": "json",
             "options": options,

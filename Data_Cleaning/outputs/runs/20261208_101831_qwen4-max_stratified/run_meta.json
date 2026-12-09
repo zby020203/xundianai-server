@@ -1,0 +1,81 @@
+{
+  "started_at": "2026-12-08 10:18:31",
+  "command": [
+    "step5_vlm_pseudo.py"
+  ],
+  "model": "qwen4-max",
+  "prompt_version": "wash_v3",
+  "mode": "stratified",
+  "tag": "",
+  "sample_planned": 8165,
+  "stratum_dist": {
+    "scene": 800,
+    "negative": 1800,
+    "depth": 3000,
+    "empty_bottle": 1183,
+    "screen": 882,
+    "blackbox": 500
+  },
+  "ledger_csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo.csv",
+  "ledger_jsonl": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_raw.jsonl",
+  "wash_config": {
+    "api": {
+      "base_url": "http://10.201.224.25:1111/v1",
+      "model": "qwen4-max",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "timeout": 120,
+      "max_tokens": 1500,
+      "temperature": 0.1,
+      "enable_thinking": false,
+      "image_max_side": 1024,
+      "delay_seconds": 1.0,
+      "retries": 2
+    },
+    "sample": {
+      "total": 8165,
+      "seed": 42,
+      "mode": "stratified",
+      "alloc": {
+        "empty_bottle": 1183,
+        "screen": 882,
+        "scene": 800,
+        "depth": 3000,
+        "blackbox": 500,
+        "negative": 1800
+      }
+    },
+    "prompt_version": "wash_v3",
+    "output_csv": "wash_pseudo.csv",
+    "output_jsonl": "wash_pseudo_raw.jsonl"
+  },
+  "finished_at": "2026-12-08 19:51:51",
+  "stats": {
+    "ok": 8108,
+    "skipped": 54,
+    "parse_error": 3
+  },
+  "label_dist": {
+    "scene": {
+      "pos": 2064,
+      "unknown": 555,
+      "neg": 5489
+    },
+    "depth": {
+      "pos": 4324,
+      "unknown": 1644,
+      "neg": 2140
+    },
+    "empty": {
+      "neg": 7541,
+      "unknown": 555,
+      "pos": 12
+    },
+    "screen": {
+      "neg": 7518,
+      "pos": 555,
+      "unknown": 35
+    }
+  },
+  "retried_failed": 0,
+  "stale_rows_pruned": 0
+}

@@ -49,6 +49,7 @@
     "max_tokens": 1500,
     "temperature": 0.1,
     "image_max_side": 1024,
+    "prompt_path": "",
     "compensations": ["around_override", "behind_to_depth"]
   },
   "fusion": {

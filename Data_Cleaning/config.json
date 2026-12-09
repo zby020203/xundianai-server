@@ -44,7 +44,7 @@
   "wash": {
     "api": {
       "base_url": "http://10.201.224.25:1111/v1",
-      "model": "qwen4-35b-a3b",
+      "model": "qwen4-max",
       "api_key_env": "DASHSCOPE_API_KEY",
       "timeout": 120,
       "max_tokens": 1500,
