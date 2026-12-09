@@ -1,0 +1,13 @@
+# 第一期 round1：LoRA → 完整 HF 权重（CPU merge，本机 30GB 内存足够）
+# 注意：merge 严禁带 quantization_bit/quantization_method（量化模型不能 merge）
+### model
+model_name_or_path: /home/yqsl/桌面/zby/model/Qwen3.5-4B
+adapter_name_or_path: /home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261209_round1_scene_qwen35/lora
+template: qwen3_5_nothink
+trust_remote_code: true
+
+### export
+export_dir: /home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261209_round1_scene_qwen35/merged
+export_size: 5
+export_device: cpu
+export_legacy_format: false

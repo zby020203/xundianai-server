@@ -1,0 +1,44 @@
+# 第一期 round1：场景错误 QLoRA 冒烟测试（16 样本 = 2 次优化器更新，验证管线）
+# 跑通后正式训练用同目录 train.yaml（独立输出目录，勿复用本目录）
+### model
+model_name_or_path: /home/yqsl/桌面/zby/model/Qwen3.5-4B
+quantization_bit: 4
+quantization_method: bnb
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 8
+lora_target: all
+
+### dataset
+dataset: xundian_sft
+template: qwen3_5_nothink
+cutoff_len: 2048
+max_samples: 16
+image_max_pixels: 262144  # 512*512，8GB 显存约束
+preprocessing_num_workers: 4
+dataloader_num_workers: 2
+
+### output
+output_dir: /home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261209_round1_scene_qwen35/smoke_lora
+logging_steps: 1
+save_strategy: "no"  # 必须带引号：YAML 1.1 会把裸 no 解析成 False
+plot_loss: true
+overwrite_output_dir: true
+report_to: none
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8
+learning_rate: 1.0e-4
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+fp16: true   # Turing sm75 不支持 bf16 计算
+bf16: false
+gradient_checkpointing: true
+seed: 42
+ddp_timeout: 180000000

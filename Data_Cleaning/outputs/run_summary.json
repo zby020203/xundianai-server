@@ -119,5 +119,20 @@
     "mode": "stratified",
     "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo.csv",
     "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified"
+  },
+  "step6_sft": {
+    "categories": [
+      "scene"
+    ],
+    "samples": 7553,
+    "per_class": {
+      "scene": {
+        "pos": 2064,
+        "neg": 5489
+      }
+    },
+    "prompt_version": "vlm_v3_full",
+    "dataset": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft/sft_sharegpt.json",
+    "out_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft"
   }
 }

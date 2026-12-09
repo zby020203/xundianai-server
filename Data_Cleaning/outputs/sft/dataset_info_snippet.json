@@ -1,0 +1,16 @@
+{
+  "xundian_sft": {
+    "file_name": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft/sft_sharegpt.json",
+    "formatting": "sharegpt",
+    "columns": {
+      "messages": "messages",
+      "images": "images"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant"
+    }
+  }
+}

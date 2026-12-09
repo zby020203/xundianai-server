@@ -1,0 +1,54 @@
+{
+  "trained_at": "2026-12-09 11:54:20",
+  "command": [
+    "audit/scripts/sweep_prescreen_head.py",
+    "--csv",
+    "Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv",
+    "--category",
+    "scene_error",
+    "--C=0.01"
+  ],
+  "sources": [
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+  ],
+  "categories": [
+    "scene_error"
+  ],
+  "head_path": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261209_scene_error_sweep/C0.01/heads.npz",
+  "split": {
+    "val_ratio": 0.2,
+    "seed": 42,
+    "group_by": "store_id"
+  },
+  "threshold": 0.5,
+  "C": 0.01,
+  "sklearn_version": "1.9.1",
+  "results": {
+    "scene_error": {
+      "n_train": 6034,
+      "n_val": 1519,
+      "n_pos": 2064,
+      "n_neg": 5489,
+      "n_stores_train": 2228,
+      "n_stores_val": 557,
+      "val_pos": 480,
+      "val_neg": 1039,
+      "accuracy": 0.921,
+      "precision": 0.8409,
+      "recall": 0.925,
+      "f1": 0.881,
+      "confusion": [
+        [
+          955,
+          84
+        ],
+        [
+          36,
+          444
+        ]
+      ],
+      "threshold": 0.5
+    }
+  },
+  "note": "C 扫描成员；同卷（同缓存/同切分）对比见上级 sweep_summary.json"
+}

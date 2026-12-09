@@ -1,0 +1,45 @@
+# 第一期 round1：场景错误 QLoRA 正式训练（7553 样本，问卷 vlm_v3_full）
+# 纪律：从原始基座重训（本文件 model_name_or_path 永远指向基座，勿改成上轮 merged）
+# 前置：① lf 环境装好并通过依赖闸门 ② 停掉 VLM 推理服务释放显存（nvidia-smi 确认 <1GB）
+### model
+model_name_or_path: /home/yqsl/桌面/zby/model/Qwen3.5-4B
+quantization_bit: 4
+quantization_method: bnb
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 8
+lora_target: all
+
+### dataset
+dataset: xundian_sft
+template: qwen3_5_nothink
+cutoff_len: 2048
+image_max_pixels: 262144  # 512*512，8GB 显存约束
+preprocessing_num_workers: 8
+dataloader_num_workers: 2
+
+### output
+output_dir: /home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261209_round1_scene_qwen35/lora
+logging_steps: 10
+save_steps: 500
+save_total_limit: 2
+plot_loss: true
+overwrite_output_dir: true
+report_to: none
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8  # 有效 batch=8；约 944 步/epoch
+learning_rate: 1.0e-4
+num_train_epochs: 2.0  # 伪标签数据 2 轮足够，3 轮易过拟合教师噪声
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+fp16: true   # Turing sm75 不支持 bf16 计算
+bf16: false
+gradient_checkpointing: true
+seed: 42
+ddp_timeout: 180000000

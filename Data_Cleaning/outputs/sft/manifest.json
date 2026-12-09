@@ -1,0 +1,70 @@
+{
+  "prompt_version": "vlm_v3_full",
+  "prompt_md5": "f0f2fffdbe03eaf6d3593959abdf9ba7",
+  "categories": [
+    "scene"
+  ],
+  "sources": [
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+  ],
+  "dataset_file": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft/sft_sharegpt.json",
+  "samples": 7553,
+  "per_class": {
+    "scene": {
+      "pos": 2064,
+      "neg": 5489
+    }
+  },
+  "history": [
+    {
+      "built_at": "2026-12-09 13:30:41",
+      "command": [
+        "step6_build_sft.py",
+        "--categories",
+        "scene",
+        "--csv",
+        "outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+      ],
+      "categories": [
+        "scene"
+      ],
+      "added_categories": [
+        "scene"
+      ],
+      "added_sources": [
+        "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+      ],
+      "samples": 7553,
+      "per_class": {
+        "scene": {
+          "pos": 2064,
+          "neg": 5489
+        }
+      },
+      "prompt_version": "vlm_v2_full"
+    },
+    {
+      "built_at": "2026-12-09 14:18:58",
+      "command": [
+        "step6_build_sft.py",
+        "--categories",
+        "scene",
+        "--csv",
+        "outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+      ],
+      "categories": [
+        "scene"
+      ],
+      "added_categories": [],
+      "added_sources": [],
+      "samples": 7553,
+      "per_class": {
+        "scene": {
+          "pos": 2064,
+          "neg": 5489
+        }
+      },
+      "prompt_version": "vlm_v3_full"
+    }
+  ]
+}

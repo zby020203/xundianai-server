@@ -1,0 +1,125 @@
+{
+  "swept_at": "2026-12-09 11:54:43",
+  "command": [
+    "audit/scripts/sweep_prescreen_head.py",
+    "--csv",
+    "Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv",
+    "--category",
+    "scene_error"
+  ],
+  "category": "scene_error",
+  "sources": [
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+  ],
+  "features_cache": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261209_scene_error_dinov2/features.npz",
+  "split": {
+    "val_ratio": 0.2,
+    "seed": 42,
+    "group_by": "store_id"
+  },
+  "threshold": 0.5,
+  "results_by_C": {
+    "0.01": {
+      "n_train": 6034,
+      "n_val": 1519,
+      "n_pos": 2064,
+      "n_neg": 5489,
+      "n_stores_train": 2228,
+      "n_stores_val": 557,
+      "val_pos": 480,
+      "val_neg": 1039,
+      "accuracy": 0.921,
+      "precision": 0.8409,
+      "recall": 0.925,
+      "f1": 0.881,
+      "confusion": [
+        [
+          955,
+          84
+        ],
+        [
+          36,
+          444
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "0.1": {
+      "n_train": 6034,
+      "n_val": 1519,
+      "n_pos": 2064,
+      "n_neg": 5489,
+      "n_stores_train": 2228,
+      "n_stores_val": 557,
+      "val_pos": 480,
+      "val_neg": 1039,
+      "accuracy": 0.9124,
+      "precision": 0.8422,
+      "recall": 0.8896,
+      "f1": 0.8652,
+      "confusion": [
+        [
+          959,
+          80
+        ],
+        [
+          53,
+          427
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "1": {
+      "n_train": 6034,
+      "n_val": 1519,
+      "n_pos": 2064,
+      "n_neg": 5489,
+      "n_stores_train": 2228,
+      "n_stores_val": 557,
+      "val_pos": 480,
+      "val_neg": 1039,
+      "accuracy": 0.9078,
+      "precision": 0.8414,
+      "recall": 0.8729,
+      "f1": 0.8569,
+      "confusion": [
+        [
+          960,
+          79
+        ],
+        [
+          61,
+          419
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "10": {
+      "n_train": 6034,
+      "n_val": 1519,
+      "n_pos": 2064,
+      "n_neg": 5489,
+      "n_stores_train": 2228,
+      "n_stores_val": 557,
+      "val_pos": 480,
+      "val_neg": 1039,
+      "accuracy": 0.8953,
+      "precision": 0.8191,
+      "recall": 0.8583,
+      "f1": 0.8383,
+      "confusion": [
+        [
+          948,
+          91
+        ],
+        [
+          68,
+          412
+        ]
+      ],
+      "threshold": 0.5
+    }
+  },
+  "best_by_f1": "0.01",
+  "note": "指标基于伪标签 val，仅供选型监控；上线闸门须人工签认评估集。P/R 运营点由 audit/config.json prescreen.threshold 另行校准。"
+}
