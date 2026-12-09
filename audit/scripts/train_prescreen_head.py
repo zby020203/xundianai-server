@@ -276,10 +276,8 @@ def main() -> int:
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2),
                                        encoding="utf-8")
-    common.bump_summary("train_prescreen_head", {
-        "categories": args.category, "head_path": str(head_path),
-        "out_dir": str(out_dir), "results": results,
-    })
+    # 产物边界：微调台账只写本目录 meta.json，不跨写 Data_Cleaning/run_summary.json
+    # （数据区只管数据生产线；共识：Data_Cleaning 管数据，finetune_runs 管模型）。
     print("=" * 60, flush=True)
     print(f"头权重   : {head_path}", flush=True)
     print(f"特征缓存 : {out_dir / 'features.npz'}", flush=True)
