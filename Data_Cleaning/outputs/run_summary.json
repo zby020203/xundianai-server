@@ -125,6 +125,8 @@
       "scene"
     ],
     "samples": 7553,
+    "train_samples": 2602,
+    "test_samples": 290,
     "per_class": {
       "scene": {
         "pos": 2064,

@@ -17,6 +17,13 @@
 2. 问卷同源（防训练/推理不一致）：user 消息文本 import audit.vlm.PROMPT，
    与识别链路是同一份 prompt_vlm.json（含 prompt_version）。问卷改版后重跑本脚本，
    全部样本自动按新问卷重建，不存在新旧问卷混卷。manifest 记录问卷版本与 md5 供验收核对。
+3. 训练/测试切分（防测试集污染，v2 内容组级）：源数据存在同一照片复用挂多店
+   （同像素异名），按 image_id 切分会让孪生副本跨侧造成直接泄露（实测 74% test 受染）。
+   故切分前先聚内容组：md5 相同 ∪ dHash 汉明<=6 为一组，整组进 train 或 test；
+   组内 scene 标签冲突（同像素不同真值）整组剔除；每组仅留一个代表样本避免复用照片过度加权。
+   首次按代表样本的监督极性分层抽 --test-ratio，测试集代表 image_id 锁进 manifest；
+   此后重建按名单分流（新内容组只进训练）；旧版 v1 名单（无 content_grouped 标记）自动作废重抽。
+   评估用 eval_sft.py 跑 sft_test.json，严禁把 xundian_sft_test 注册进训练。
 
 监督信号口径（三态 → 问卷字段，绝不编造）
 ----------------------------------------
@@ -37,18 +44,24 @@
     python step6_build_sft.py --categories scene --csv outputs/runs/<目录>/increment.csv
     # 第二期：加纵深——manifest 自动并入旧类 scene，无需重复传（传了也只取并集）
     python step6_build_sft.py --categories depth
-    # 产物：outputs/sft/sft_sharegpt.json + dataset_info_snippet.json + manifest.json
+    # 产物：outputs/sft/sft_sharegpt.json（全量）+ sft_train.json + sft_test.json
+    #       + dataset_info_snippet.json + manifest.json（含测试集锁定名单）
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 import os
+import random
 import sys
 import time
 from collections import Counter
 from pathlib import Path
+
+import numpy as np
+from PIL import Image
 
 import common
 
@@ -72,6 +85,7 @@ DATASET_NAME = "sft_sharegpt.json"
 MANIFEST_NAME = "manifest.json"
 SNIPPET_NAME = "dataset_info_snippet.json"
 DATASET_KEY = "xundian_sft"
+TEST_DATASET_KEY = "xundian_sft_test"
 
 
 def _tri(x) -> int | None:
@@ -171,8 +185,8 @@ def load_rows(sources: list) -> tuple:
 
 
 def build_dataset(rows: list, delivered: set) -> tuple:
-    """逐行转 sharegpt 样本。返回 (样本列表, 统计 Counter, 每类监督计数)。"""
-    samples, stats = [], Counter()
+    """逐行转 sharegpt 样本。返回 (样本, image_id, 分层键, 统计, 每类监督计数)，前三者平行。"""
+    samples, ids, strata, stats = [], [], [], Counter()
     per_class = {c: Counter() for c in CATEGORIES}
     for r in rows:
         answer, supervised = build_answer(r, delivered)
@@ -194,10 +208,135 @@ def build_dataset(rows: list, delivered: set) -> tuple:
             ],
             "images": [str(img)],
         })
+        ids.append(str(r.get("image_id", "")))
+        strata.append(_stratum_key(supervised))
         stats["samples"] += 1
         for c, polarity in supervised.items():
             per_class[c][polarity] += 1
-    return samples, stats, per_class
+    return samples, ids, strata, stats, per_class
+
+
+def _stratum_key(supervised: dict) -> str:
+    """分层键 = 该样本拿到监督的 (类别, 极性) 组合，保证测试集正负比例与全集一致。"""
+    return "|".join(f"{c}:{p}" for c, p in sorted(supervised.items())) or "none"
+
+
+NEAR_DUP_HAMMING = 6  # dHash 汉明距离 <= 此值视为同内容近重复（连拍/重编码）
+
+
+def _fingerprints(samples: list) -> tuple:
+    """逐图算 md5（字节级同图）与 dHash 64bit（近重复）。"""
+    md5s, hashes = [], []
+    for s in samples:
+        p = s["images"][0]
+        md5s.append(hashlib.md5(Path(p).read_bytes()).hexdigest())
+        im = Image.open(p).convert("L").resize((9, 8))
+        a = np.asarray(im, dtype=np.int16)
+        hashes.append(np.packbits((a[:, 1:] > a[:, :-1]).flatten()))
+    return md5s, np.stack(hashes)
+
+
+def _content_groups(samples: list, ids: list) -> dict:
+    """内容组聚类（union-find）：md5 相同 ∪ 代表间 dHash<=NEAR_DUP_HAMMING。返回 {root: [idx]}。"""
+    n = len(samples)
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    md5s, hashes = _fingerprints(samples)
+    first = {}
+    for i, h in enumerate(md5s):
+        if h in first:
+            union(i, first[h])
+        else:
+            first[h] = i
+    roots = sorted({find(i) for i in range(n)})
+    rep_h = hashes[roots]
+    table = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
+    for start in range(0, len(roots), 1024):  # 分块防大矩阵爆内存
+        chunk = rep_h[start:start + 1024]
+        dist = table[chunk[:, None, :] ^ rep_h[None, :, :]].sum(axis=-1)
+        for a, b in np.argwhere(dist <= NEAR_DUP_HAMMING):
+            union(roots[start + int(a)], roots[int(b)])
+    groups = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+    return groups
+
+
+def _scene_of(sample: dict) -> str:
+    return json.loads(sample["messages"][1]["content"]).get("scene", "unknown")
+
+
+def split_samples(samples: list, ids: list, strata: list,
+                  prev_split: dict, ratio: float, seed: int) -> tuple:
+    """内容组级训练/测试切分（v2）。返回 (train, test, split_meta)。
+
+    整组进一侧杜绝同图异名/连拍跨侧；冲突组整组剔除；每组仅留代表（image_id 最小）。
+    manifest 带 content_grouped 标记的锁定名单跨轮沿用；v1 旧名单自动作废重抽。
+    """
+    groups = _content_groups(samples, ids)
+    conflicted, reps = set(), {}
+    for root, members in groups.items():
+        scenes = {_scene_of(samples[m]) for m in members} - {"unknown"}
+        if len(scenes) > 1:
+            conflicted.add(root)
+        reps[root] = min(members, key=lambda m: ids[m])
+    dropped = sum(len(groups[r]) for r in conflicted)
+    if conflicted:
+        log.warning("[split] 标签冲突内容组 %d 个（同像素不同 scene）整组剔除，涉及 %d 行",
+                    len(conflicted), dropped)
+    live = [r for r in sorted(groups) if r not in conflicted]
+
+    locked = set()
+    if prev_split.get("content_grouped"):
+        locked = {str(i) for i in prev_split.get("test_ids", [])}
+    elif prev_split.get("test_ids"):
+        log.warning("[split] v1 按 image_id 的锁定名单存在内容泄露，作废重抽（v2 内容组切分）")
+    if locked:
+        test_roots = [r for r in live if ids[reps[r]] in locked]
+        missing = sorted(locked - {ids[reps[r]] for r in live})
+        if missing:
+            log.warning("[split] 锁定测试集有 %d 个代表本轮缺失/被冲突剔除，测试集缩水：%s%s",
+                        len(missing), missing[:5], "..." if len(missing) > 5 else "")
+    else:
+        by_stratum = {}
+        for r in live:
+            by_stratum.setdefault(strata[reps[r]], []).append(r)
+        rng = random.Random(seed)
+        test_roots = []
+        for key in sorted(by_stratum):
+            members = by_stratum[key][:]
+            rng.shuffle(members)
+            test_roots += members[:math.ceil(len(members) * ratio)]
+    test_set = set(test_roots)
+    train = [samples[reps[r]] for r in live if r not in test_set]
+    test = [samples[reps[r]] for r in live if r in test_set]
+    meta = {
+        "locked_at": prev_split.get("locked_at") if locked else time.strftime("%Y-%m-%d %H:%M:%S"),
+        "test_ratio": ratio,
+        "seed": seed,
+        "stratify": "supervision_polarity",
+        "content_grouped": True,
+        "near_dup_hamming": NEAR_DUP_HAMMING,
+        "content_groups": len(groups),
+        "conflicted_groups": len(conflicted),
+        "dropped_conflict_rows": dropped,
+        "representatives_only": True,
+        "test_ids": sorted(ids[reps[r]] for r in test_roots),
+    }
+    log.info("[split] 内容组 %d（冲突剔除 %d 组/%d 行）→ 测试 %d / 训练 %d（每组留代表，ratio=%.2f seed=%d）",
+             len(groups), len(conflicted), dropped, len(test), len(train), ratio, seed)
+    return train, test, meta
 
 
 def main() -> int:
@@ -208,7 +347,11 @@ def main() -> int:
                     help="伪标签 CSV 来源（可多次传）；缺省且无 manifest 时用总账 wash_pseudo.csv")
     ap.add_argument("--out", default=None, help="输出目录（默认 outputs/sft）")
     ap.add_argument("--fresh", action="store_true",
-                    help="忽略已有 manifest，类别/来源从零开始（重开实验用）")
+                    help="忽略已有 manifest，类别/来源从零开始（重开实验用；测试集锁定一并重置）")
+    ap.add_argument("--test-ratio", type=float, default=0.1,
+                    help="首次切分的测试集比例（默认 0.1）；manifest 已锁定时不生效")
+    ap.add_argument("--split-seed", type=int, default=42,
+                    help="首次切分的随机种子（默认 42）；manifest 已锁定时不生效")
     ap.add_argument("--dry-run", action="store_true", help="只统计不写文件")
     ap.add_argument("--log-level", default="info",
                     choices=["debug", "info", "warning", "error", "quiet"])
@@ -258,38 +401,54 @@ def main() -> int:
     rows, bad, total = load_rows(sources)
     log.info("[data] 来源 %d 个共 %d 行 → status=ok 去重后 %d 行（剔除 %s）",
              len(sources), total, len(rows), dict(bad) or "无")
-    samples, stats, per_class = build_dataset(rows, delivered)
+    samples, ids, strata, stats, per_class = build_dataset(rows, delivered)
+    train, test, split_meta = split_samples(samples, ids, strata,
+                                            prev.get("split", {}),
+                                            args.test_ratio, args.split_seed)
 
     print("=" * 60)
     print(f"已交付类别：{[CAT_LABEL[c] for c in sorted(delivered)]}")
     print(f"样本数：{stats['samples']}（无监督排除 {stats['no_supervision']}，"
           f"图缺失剔除 {stats['image_missing']}）")
+    print(f"切分：训练 {len(train)} / 测试 {len(test)}（测试集名单锁进 manifest，跨轮不变）")
     print("每类监督计数（pos/neg，回放平衡看这里）：")
     for c in sorted(delivered):
         print(f"  {CAT_LABEL[c]:10s}: {dict(per_class[c])}")
     if args.dry_run:
-        print(f"[DRY-RUN] 不写文件。正式运行将落：{out_dir / DATASET_NAME}")
+        print(f"[DRY-RUN] 不写文件。正式运行将落：{out_dir / DATASET_NAME}（全量）"
+              f" + sft_train.json + sft_test.json")
         return 0
     if not samples:
         log.error("[data] 0 个可用样本，不写产物（检查类别三态分布与 canonical 路径）")
         return 2
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    ds_path = out_dir / DATASET_NAME
-    tmp = ds_path.with_suffix(".json.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(samples, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, ds_path)
+
+    def _dump(name: str, data: list) -> Path:
+        p = out_dir / name
+        tmp = p.with_suffix(".json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+        return p
+
+    ds_path = _dump(DATASET_NAME, samples)          # 全量留档（数据血统）
+    train_path = _dump("sft_train.json", train)     # 训练注册指向这里
+    test_path = _dump("sft_test.json", test)        # 只供 eval_sft.py，严禁进训练
 
     # LLaMA-Factory 注册片段：拷进 llama-factory/data/dataset_info.json 即可用
     # dataset: xundian_sft 训练（file_name 为绝对路径，跨目录可加载）。
-    snippet = {DATASET_KEY: {
-        "file_name": str(ds_path.resolve()),
-        "formatting": "sharegpt",
-        "columns": {"messages": "messages", "images": "images"},
-        "tags": {"role_tag": "role", "content_tag": "content",
-                 "user_tag": "user", "assistant_tag": "assistant"},
-    }}
+    # xundian_sft_test 仅为查数方便注册，绝不可选进训练数据集。
+    def _entry(path: Path) -> dict:
+        return {
+            "file_name": str(path.resolve()),
+            "formatting": "sharegpt",
+            "columns": {"messages": "messages", "images": "images"},
+            "tags": {"role_tag": "role", "content_tag": "content",
+                     "user_tag": "user", "assistant_tag": "assistant"},
+        }
+
+    snippet = {DATASET_KEY: _entry(train_path), TEST_DATASET_KEY: _entry(test_path)}
     with open(out_dir / SNIPPET_NAME, "w", encoding="utf-8") as f:
         json.dump(snippet, f, ensure_ascii=False, indent=2)
 
@@ -301,6 +460,8 @@ def main() -> int:
         "added_categories": added_cats,
         "added_sources": added_srcs,
         "samples": stats["samples"],
+        "train_samples": len(train),
+        "test_samples": len(test),
         "per_class": {c: dict(per_class[c]) for c in sorted(delivered)},
         "prompt_version": vlm.PROMPT_VERSION,
     })
@@ -310,8 +471,13 @@ def main() -> int:
         "categories": sorted(delivered),
         "sources": sources,
         "dataset_file": str(ds_path.resolve()),
+        "train_file": str(train_path.resolve()),
+        "test_file": str(test_path.resolve()),
         "samples": stats["samples"],
+        "train_samples": len(train),
+        "test_samples": len(test),
         "per_class": {c: dict(per_class[c]) for c in sorted(delivered)},
+        "split": split_meta,
         "history": history,
     }
     tmp = manifest_path.with_suffix(".json.tmp")
@@ -319,14 +485,18 @@ def main() -> int:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     os.replace(tmp, manifest_path)
 
-    print(f"训练集    : {ds_path}")
+    print(f"训练集    : {train_path}（{len(train)} 样本，注册名 {DATASET_KEY}）")
+    print(f"测试集    : {test_path}（{len(test)} 样本，只供 eval_sft.py，严禁进训练）")
+    print(f"全量留档  : {ds_path}")
     print(f"注册片段  : {out_dir / SNIPPET_NAME}（拷进 llama-factory/data/dataset_info.json）")
-    print(f"回放台账  : {manifest_path}（下次运行自动并入旧类）")
+    print(f"回放台账  : {manifest_path}（下次运行自动并入旧类；测试集名单已锁定）")
     print("提醒：每轮从原始基座重新 QLoRA（勿在上轮 merge 产物上续训）；"
-          "评估集须人工签认，严禁拿伪标签自评。")
+          "测试集只在最终验收时跑一次，中途调参不得看测试集指标。")
     common.bump_summary("step6_sft", {
         "categories": sorted(delivered),
         "samples": stats["samples"],
+        "train_samples": len(train),
+        "test_samples": len(test),
         "per_class": {c: dict(per_class[c]) for c in sorted(delivered)},
         "prompt_version": vlm.PROMPT_VERSION,
         "dataset": str(ds_path), "out_dir": str(out_dir),

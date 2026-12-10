@@ -15,10 +15,11 @@ lora_target: all
 
 ### dataset
 dataset: xundian_sft
-template: qwen3_5_nothink
-cutoff_len: 2048
+template: qwen3_5  # 与 train.yaml 一致：前缀同源实测结论
+enable_thinking: false
+cutoff_len: 1536  # 问卷~700 token + 答案~250 + 图像~144，1536 富余；logits 显存随序列长线性增长
 max_samples: 16
-image_max_pixels: 262144  # 512*512，8GB 显存约束
+image_max_pixels: 147456  # 384*384（原 512*512 爆显存）；场景分类粗粒度任务 384 够用
 preprocessing_num_workers: 4
 dataloader_num_workers: 2
 
@@ -39,6 +40,8 @@ lr_scheduler_type: cosine
 warmup_ratio: 0.1
 fp16: true   # Turing sm75 不支持 bf16 计算
 bf16: false
-gradient_checkpointing: true
+gradient_checkpointing: false  # 必须 false：llamafactory 准备阶段自行启用 GC（disable_gradient_checkpointing 默认 false）；
+                               # 置 true 会让 transformers 5.17 Trainer 重复启用并传 every_n_layers 新参数，
+                               # 与 llamafactory 替换的旧签名方法冲突（TypeError）。GC 实际仍生效，看日志 "Gradient checkpointing enabled."
 seed: 42
 ddp_timeout: 180000000

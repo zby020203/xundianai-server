@@ -1,0 +1,55 @@
+# 第一期 round2：场景错误 QLoRA 重训（训练集 6797，测试集 756 已锁进 manifest 排除在外）
+# 与 round1 唯一数据差异：xundian_sft 注册已指向 sft_train.json（step6 切分产物）
+# 纪律：从原始基座重训（本文件 model_name_or_path 永远指向基座，勿改成上轮 merged）
+# 前置：① lf 环境 ② 停掉 VLM 推理服务释放显存（nvidia-smi 确认 <1GB）
+### model
+model_name_or_path: /home/yqsl/桌面/zby/model/Qwen3.5-4B
+quantization_bit: 4
+quantization_method: bnb
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 8
+lora_target: all
+
+### dataset
+dataset: xundian_sft
+template: qwen3_5  # 实测：qwen3_5 + enable_thinking false 的 prompt 前缀与推理服务 jinja 逐字节一致
+enable_thinking: false  # 空思考块占位放 prompt 侧不计 loss；qwen3_5_nothink 反而缺占位、与服务不同源
+cutoff_len: 1536  # logits 显存随序列长线性增长，2048 在 8GB 上 OOM
+image_max_pixels: 147456  # 384*384（512² 会 OOM）
+preprocessing_num_workers: 8
+dataloader_num_workers: 2
+
+### output
+output_dir: /home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261210_round2_scene_qwen35/lora
+logging_steps: 10
+save_steps: 500
+save_total_limit: 2
+plot_loss: true
+overwrite_output_dir: true
+report_to: none
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8  # 有效 batch=8；约 850 步/epoch
+learning_rate: 1.0e-4
+num_train_epochs: 2.0  # 伪标签数据 2 轮足够，3 轮易过拟合教师噪声
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+fp16: true   # Turing sm75 不支持 bf16 计算
+bf16: false
+gradient_checkpointing: false  # 必须 false：GC 由 llamafactory 准备阶段自行启用；置 true 触发
+                               # transformers 5.17 Trainer 重复启用传 every_n_layers 冲突（TypeError）
+seed: 42
+ddp_timeout: 180000000
+
+### eval（仅训练监控：从训练集内部切 5% 看 eval_loss，防过拟合；
+###      验收指标走 eval_sft.py 跑锁定测试集，严禁用 val_size 代替测试集）
+val_size: 0.05
+per_device_eval_batch_size: 1
+eval_strategy: steps
+eval_steps: 200

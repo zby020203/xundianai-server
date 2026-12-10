@@ -14,9 +14,10 @@ Qwen3.5-4B FP16 权重约 8.8GB 放不下整卡，vLLM 也不支持 Turing 上�
   客户端 _parse 有 ```json 剥壳与正则兜底。
 
 用法：
-    python serving/serve_qwen35.py                      # 默认 127.0.0.1:8000
+    python serving/serve_qwen35.py                      # 默认 127.0.0.1:8000（FP16+CPU offload）
+    python serving/serve_qwen35.py --load-4bit          # NF4 动态 4bit 整卡（提速约一个数量级）
     python serving/serve_qwen35.py --port 8000 --gpu-mem 6.5GiB --cpu-mem 22GiB
-    bash serving/start_server.sh                        # 后台启动 + 日志落盘
+    bash serving/start_server.sh                        # 后台启动 + 日志落盘（参数透传）
 """
 from __future__ import annotations
 
@@ -57,16 +58,32 @@ def load_model(args) -> None:
     from transformers import AutoProcessor, Qwen3_5ForConditionalGeneration
 
     log(f"加载模型：{args.model_path}")
-    log(f"dtype=float16（Turing 不支持 BF16）device_map=auto gpu={args.gpu_mem} cpu={args.cpu_mem}")
     t = time.time()
     _PROCESSOR = AutoProcessor.from_pretrained(args.model_path)
-    _MODEL = Qwen3_5ForConditionalGeneration.from_pretrained(
-        args.model_path,
+    kwargs = dict(
         dtype=torch.float16,
         device_map="auto",
         max_memory={0: args.gpu_mem, "cpu": args.cpu_mem},
         use_kernels=False,
     )
+    if args.load_4bit:
+        # NF4 动态量化：权重整卡放下，免 CPU offload 往返；视觉塔保 FP16
+        # （4bit 路径同样认 llm_int8_skip_modules，quantizer_bnb_4bit 源码已核）
+        # lm_head 必须显式跳过：传了自定义 skip 列表后 transformers 不再加默认排除
+        # （get_modules_to_not_convert 语义），而本模型 tie_word_embeddings=True，
+        # lm_head 被量化后会被 tying 覆写为 FP16 embedding → generate 时 bnb assert 崩
+        from transformers import BitsAndBytesConfig
+        kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+            llm_int8_skip_modules=["visual", "lm_head"],
+        )
+        log("mode=NF4 4bit 动态量化（视觉塔 FP16）gpu=" + args.gpu_mem)
+    else:
+        log(f"dtype=float16（Turing 不支持 BF16）device_map=auto gpu={args.gpu_mem} cpu={args.cpu_mem}")
+    _MODEL = Qwen3_5ForConditionalGeneration.from_pretrained(args.model_path, **kwargs)
     _MODEL.eval()
     _DEVICE = next(_MODEL.parameters()).device
     # 首个设备可能是 meta 之外的任意层，取输入 embedding 所在设备作为 inputs 目标
@@ -199,6 +216,9 @@ def main() -> int:
     ap.add_argument("--cpu-mem", default="22GiB", help="CPU 内存预算（放不下的层 offload）")
     ap.add_argument("--enable-thinking", action="store_true",
                     help="默认关闭思考；开启会挤占 content 预算，仅调试用")
+    ap.add_argument("--load-4bit", action="store_true",
+                    help="NF4 动态 4bit 加载（整卡放下、免 offload 提速）；视觉塔保 FP16；"
+                         "缺省 FP16+CPU offload 旧口径")
     _ARGS = ap.parse_args()
 
     load_model(_ARGS)

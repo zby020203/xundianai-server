@@ -101,6 +101,36 @@ nohup.out
 trainer_log.jsonl
 ultralytics/
 
+# ===== 微调权重与训练附属品（finetune_runs/）=====
+# 权重本体早已被上面的 *.safetensors / *.pt / *.pth / *.npz 全覆盖：
+# 模型 A 的 adapter_model.safetensors、模型 B 的 heads.npz 都在其中，
+# 「权重不上传」这条天然已生效 —— 代价是 clone 下来拿不到模型，
+# 须按各轮 train.yaml + train_prescreen_head.py 重训（或用 HF Hub / LFS 另行分发）。
+# 下面补的是权重旁边成批出现、对复现零价值的断点附属文件（体积小但数量多）：
+#   checkpoint-*/  每个带 adapter_config / chat_template.jinja / processor_config /
+#                  README / trainer_state / training_args.bin 六件套，纯续训状态
+#   smoke_lora/    冒烟训练产物（几十步），只为验证链路能通，无保留意义
+# 刻意保留跟踪的：各轮 train/merge/smoke/webui yaml、各目录 meta.json 台账、
+#   lora/ 根级 adapter_config.json + trainer_state.json + *_results.json +
+#   training_loss.png + chat_template.jinja（前缀同源审计要逐字节比对它，不能排）。
+finetune_runs/**/checkpoint-*/
+finetune_runs/**/smoke_lora/
+# peft 可从 adapter_config.json 复原参数，且文本版 training_args.yaml 已同时落盘并跟踪，
+# 所以只排二进制那份。刻意限定在 finetune_runs 下，不用全局 *.bin 以免误伤。
+finetune_runs/**/*.bin
+# 控制台全量重定向日志（上面的 *.log 盖不到 .txt 后缀）
+finetune_runs/**/running_log.txt
+
+# ===== 评估产物（Data_Cleaning/eval_sft.py）=====
+# metrics.json 是验收结论，体积小，保留跟踪；
+# predictions.csv 是逐图明细（每次重跑全量改写、可随时重算），不入库。
+Data_Cleaning/outputs/eval/**/predictions.csv
+
+# 服务运行时 PID 文件：start_server.sh 每次重启都改写，进库只会制造假 diff。
+# ⚠ serving/server.pid 在本条规则之前已被跟踪，.gitignore 对其无效，
+#   需补一次 git rm --cached serving/server.pid 才能真正移出（文件保留在磁盘）。
+*.pid
+
 # ===== 第三方源码（不是本项目代码，建议改用 git submodule）=====
 /ultralytics-main/
 
