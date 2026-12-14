@@ -14,6 +14,9 @@
 - 按 store_id 分组切 train/val（同店近重复图只进一侧，防泄漏）；store_id 缺失退化为
   按 image_id 独立分组。master_labels.csv 提供 image_id→store_id。
 - 类权重平衡（class_weight="balanced"）应对正例少数类；阈值默认 0.5（召回优先）。
+- 公平性闸门：默认按内容组（md5 相同 ∪ dHash 汉明<=6，与 step6 切分同源）排除
+  锁定测试集 sft_test.json 的行——B 头若训过测试图，e2e 级联臂的预筛分数偏熟、
+  指标系统性偏乐观。--no-exclude-sft-test 仅用于复现旧口径。
 
 产物（每次训练一个独立目录，日期+功能命名）
 ------------------------------------------
@@ -28,6 +31,10 @@
         --csv Data_Cleaning/outputs/runs/<目录>/increment.csv --category scene_error
     # 加新类（旧头自动保留）：
     python audit/scripts/train_prescreen_head.py --category depth_insufficient --reuse-features
+    # 排除测试集重训（--features 指向旧缓存可免重提特征，且不会覆写来源缓存）：
+    python audit/scripts/train_prescreen_head.py --csv <wash.csv> --category scene_error \
+        --features finetune_runs/20261209_scene_error_dinov2/features.npz \
+        --out finetune_runs/20261211_scene_error_dinov2 --threshold 0.3
 """
 from __future__ import annotations
 
@@ -86,6 +93,70 @@ def store_map() -> dict:
             for r in common.read_master() if r.get("image_id")}
 
 
+# 与 step6_build_sft.py 同源：dHash 汉明距离 <= 6 视为同内容近重复。
+NEAR_DUP_HAMMING = 6
+
+
+def _fingerprint(path: Path):
+    """md5（字节级同图）+ dHash 64bit（近重复），算法与 step6 同源。"""
+    import hashlib
+    from PIL import Image
+    md5 = hashlib.md5(path.read_bytes()).hexdigest()
+    a = np.asarray(Image.open(path).convert("L").resize((9, 8)), dtype=np.int16)
+    return md5, np.packbits((a[:, 1:] > a[:, :-1]).flatten())
+
+
+def exclude_sft_test(rows: list) -> tuple:
+    """内容组级排除锁定测试集：md5 相同 ∪ dHash 汉明<=NEAR_DUP_HAMMING 的行一律剔除。
+
+    为什么必须排除：B 头若训过测试图（同字节副本/近重复），e2e 级联臂的预筛分数
+    偏熟，级联指标系统性偏乐观。排除口径与 step6 内容组切分同源，按内容而非 ID
+    比对，杜绝“按 ID 排除漏掉近重复副本”。图缺失/打不开的行不比较、原样保留
+    （后续提特征阶段自然剔除）。返回 (保留行, 统计)。
+    """
+    import json as _json
+    test_path = common.OUTPUTS / "sft" / "sft_test.json"
+    if not test_path.is_file():
+        print(f"[exclude] 未找到锁定测试集 {test_path}，跳过排除", flush=True)
+        return rows, {"skipped": "sft_test.json not found"}
+    test_fps = []
+    for s in _json.loads(test_path.read_text(encoding="utf-8")):
+        try:
+            test_fps.append(_fingerprint(Path(s["images"][0])))
+        except Exception:
+            continue
+    test_md5 = {m for m, _ in test_fps}
+    test_hash = np.stack([h for _, h in test_fps]) if test_fps else None
+    table = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
+    kept, by_md5, by_dhash = [], 0, 0
+    for r in rows:
+        cp = str(r.get("canonical_path", "")).strip()
+        img = common.ROOT / cp.replace("/", os.sep) if cp else None
+        if img is None or not img.is_file():
+            kept.append(r)
+            continue
+        try:
+            md5, h = _fingerprint(img)
+        except Exception:
+            kept.append(r)
+            continue
+        if md5 in test_md5:
+            by_md5 += 1
+            continue
+        if test_hash is not None:
+            dist = table[h[None, :] ^ test_hash].sum(axis=-1)
+            if int(dist.min()) <= NEAR_DUP_HAMMING:
+                by_dhash += 1
+                continue
+        kept.append(r)
+    stats = {"test_size": len(test_fps), "excluded_md5": by_md5,
+             "excluded_dhash": by_dhash, "excluded_total": by_md5 + by_dhash,
+             "near_dup_hamming": NEAR_DUP_HAMMING, "sft_test": str(test_path)}
+    print(f"[exclude] 锁定测试集 {len(test_fps)} 张：剔除 md5 同图 {by_md5} 行 + "
+          f"近重复 {by_dhash} 行（dHash<={NEAR_DUP_HAMMING}）", flush=True)
+    return kept, stats
+
+
 def group_split(groups: list, val_ratio: float, seed: int) -> tuple:
     """按组（store）切分：整组进 train 或 val，杜绝同店跨侧泄漏。"""
     uniq = sorted(set(groups))
@@ -97,8 +168,14 @@ def group_split(groups: list, val_ratio: float, seed: int) -> tuple:
     return ~is_val, is_val
 
 
-def extract_features(rows: list, bb: Backbone, cache_path: Path, reuse: bool) -> dict:
-    """逐图提 CLS 特征，返回 image_id→vec。可复用缓存。"""
+def extract_features(rows: list, bb: Backbone, cache_path: Path, reuse: bool,
+                     write_path: Path | None = None) -> dict:
+    """逐图提 CLS 特征，返回 image_id→vec。可复用缓存。
+
+    cache_path 是读取来源；写回落 write_path（缺省=cache_path）。分离读写是为了
+    跨目录复用旧缓存而不覆写它：复用 20261209 的缓存训新头时，若写回仍落旧路径，
+    会把旧缓存覆写成“排除后子集”，破坏既有训练血统的可复现性。
+    """
     import cv2
     cache = {}
     if reuse and cache_path.is_file():
@@ -132,7 +209,7 @@ def extract_features(rows: list, bb: Backbone, cache_path: Path, reuse: bool) ->
     print(f"[feat] 本次新提 {done} 张，可用 {len(feats)}，缺失/失败 {miss}", flush=True)
     if feats:
         ids = list(feats.keys())
-        np.savez_compressed(cache_path, image_ids=np.array(ids),
+        np.savez_compressed(write_path or cache_path, image_ids=np.array(ids),
                             X=np.stack([feats[i] for i in ids]))
     return feats
 
@@ -201,6 +278,11 @@ def main() -> int:
     ap.add_argument("--threshold", type=float, default=0.5)
     ap.add_argument("--C", type=float, default=1.0, help="逻辑回归正则强度倒数")
     ap.add_argument("--reuse-features", action="store_true", help="复用 out/features.npz 缓存")
+    ap.add_argument("--features", default=None,
+                    help="特征缓存读取路径（缺省 <out>/features.npz）；显式指定即视为复用，"
+                         "写回始终落 <out>/features.npz（不覆写来源缓存）")
+    ap.add_argument("--no-exclude-sft-test", action="store_true",
+                    help="关闭锁定测试集内容组排除（仅复现旧口径用；默认排除，防预筛头见过测试图）")
     ap.add_argument("--dry-run", action="store_true", help="只统计标签/店分布，不提特征不训练")
     args = ap.parse_args()
 
@@ -212,6 +294,10 @@ def main() -> int:
     sources = args.csv or [str(common.OUTPUTS / "wash_pseudo.csv")]
     rows = load_rows(sources)
     smap = store_map()
+    # 公平性闸门：B 头不得训过锁定测试集（内容组级），否则 e2e 级联臂预筛指标偏乐观。
+    exclusion = {}
+    if not args.no_exclude_sft_test:
+        rows, exclusion = exclude_sft_test(rows)
     print(f"[data] 来源 {len(sources)} 个 → status=ok 去重 {len(rows)} 行；store 映射 {len(smap)} 条",
           flush=True)
 
@@ -232,7 +318,11 @@ def main() -> int:
     if not bb.available:
         print(f"[backbone] 不可用，无法训头：{bb.status}", flush=True)
         return 2
-    feats = extract_features(rows, bb, out_dir / "features.npz", args.reuse_features)
+    cache_read = Path(args.features) if args.features else out_dir / "features.npz"
+    # 显式给 --features 即视为复用（否则用户容易漏配 --reuse-features 白提一遍特征）。
+    feats = extract_features(rows, bb, cache_read,
+                            args.reuse_features or bool(args.features),
+                            write_path=out_dir / "features.npz")
 
     # 零遗忘：载入已有头，保留未重训的旧类。
     head_path = out_dir / "heads.npz"
@@ -270,6 +360,7 @@ def main() -> int:
                      "device": device, "dim": bb.dim},
         "split": {"val_ratio": args.val_ratio, "seed": args.seed, "group_by": "store_id"},
         "threshold": args.threshold, "C": args.C,
+        "sft_test_exclusion": exclusion,
         "sklearn_version": sklearn.__version__,
         "results": results,
         "heads_in_file": sorted(k for k in heads if k.endswith("_weight")),

@@ -10,12 +10,15 @@
 6. md5 孪生组内标签一致性（scene 真值是否冲突 → 数据质量旁证）
 val 结构性结论另见 llamafactory data_utils.py：train_test_split 只切 train 池。
 
-用法：python check_split_leakage.py
+用法：python check_split_leakage.py          # 审计 SFT v2 切分
+      python check_split_leakage.py --b      # 复现模型 B（DINOv2 头）店级切分并审计
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -37,7 +40,73 @@ def md5(path: str) -> str:
     return hashlib.md5(Path(path).read_bytes()).hexdigest()
 
 
+def audit_b() -> int:
+    """复现 train_prescreen_head 的店级切分（同来源/同过滤/同 seed），审计跨侧内容泄露。"""
+    run_dir = common.ROOT.parent / "finetune_runs" / "20261209_scene_error_dinov2"
+    meta = json.load(open(run_dir / "meta.json", encoding="utf-8"))
+    rows = {}
+    for src in meta["sources"]:
+        for r in common.read_csv(Path(src)):
+            if r.get("image_id") and str(r.get("status", "")).strip().lower() == "ok":
+                rows[r["image_id"]] = r
+    rows = list(rows.values())
+    z = np.load(run_dir / "features.npz", allow_pickle=True)
+    feat_ids = {str(i) for i in z["image_ids"]}
+    smap = {r["image_id"]: (r.get("store_id") or "").strip()
+            for r in common.read_master() if r.get("image_id")}
+    ids, ys, gs, paths = [], [], [], []
+    for r in rows:
+        s = str(r.get("pseudo_scene", "")).strip()
+        y = 1 if s == "1" else (0 if s == "0" else None)
+        iid = r["image_id"]
+        if y is None or iid not in feat_ids:
+            continue
+        ids.append(iid)
+        ys.append(y)
+        gs.append(smap.get(iid) or iid)
+        paths.append(str(common.ROOT / str(r.get("canonical_path", "")).replace("/", os.sep)))
+    # 与 group_split 逐行同口径：sorted uniq + RandomState(seed).shuffle + 前 n_val 组
+    uniq = sorted(set(gs))
+    rng = np.random.RandomState(meta["split"]["seed"])
+    rng.shuffle(uniq)
+    n_val = max(1, int(round(len(uniq) * meta["split"]["val_ratio"]))) if len(uniq) > 1 else 0
+    val_groups = set(uniq[:n_val])
+    va = np.array([g in val_groups for g in gs])
+    tr = ~va
+    print("=" * 64)
+    print(f"[B] 复现切分: train {int(tr.sum())} / val {int(va.sum())}"
+          f"（meta 记录 {meta['results']['scene_error']['n_train']}/{meta['results']['scene_error']['n_val']}）")
+    ptr = [p for p, t in zip(paths, tr) if t]
+    pva = [p for p, v in zip(paths, va) if v]
+    ytr = [y for y, t in zip(ys, tr) if t]
+    yva = [y for y, v in zip(ys, va) if v]
+    mtr = {p: md5(p) for p in ptr}
+    mva = {p: md5(p) for p in pva}
+    by_md5 = defaultdict(list)
+    for p, h in mtr.items():
+        by_md5[h].append(p)
+    twin = [p for p, h in mva.items() if h in by_md5]
+    print(f"[B-3] val 有 train 字节孪生: {len(twin)}/{len(pva)} = {len(twin) / len(pva):.1%}")
+    htr = np.stack([dhash_bytes(p) for p in ptr])
+    hva = np.stack([dhash_bytes(p) for p in pva])
+    table = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
+    dist = table[htr[:, None, :] ^ hva[None, :, :]].sum(axis=-1)
+    same = np.array([[mtr[a] == mva[b] for b in pva] for a in ptr])
+    near = (dist <= 6) & ~same
+    print(f"[B-4] dHash<=6 且 md5 不同: {int(near.sum())} 对，涉及 val {int(near.any(axis=0).sum())} 张")
+    print(f"[B-合计] 受泄露影响 val: {len(set(twin) | {pva[j] for j in np.where((dist <= 6).any(axis=0))[0]})}/{len(pva)}")
+    # 孪生组伪标签冲突（教师自相矛盾旁证）
+    lab_tr = {p: y for p, y in zip(ptr, ytr)}
+    lab_va = {p: y for p, y in zip(pva, yva)}
+    disagree = sum(1 for p in twin for q in by_md5[mva[p]] if lab_tr[q] != lab_va[p])
+    print(f"[B-6] 孪生组 pseudo_scene 冲突对数: {disagree}")
+    print("=" * 64)
+    return 0
+
+
 def main() -> int:
+    if "--b" in sys.argv:
+        return audit_b()
     train = json.load(open(SFT / "sft_train.json", encoding="utf-8"))
     test = json.load(open(SFT / "sft_test.json", encoding="utf-8"))
     man = json.load(open(SFT / "manifest.json", encoding="utf-8"))

@@ -1,0 +1,49 @@
+{
+  "total": 290,
+  "judged": 274,
+  "abstain": 16,
+  "no_truth": 0,
+  "abstain_rate": 0.0552,
+  "coverage": 0.9448,
+  "confusion": {
+    "tp": 7,
+    "fp": 2,
+    "fn": 34,
+    "tn": 231
+  },
+  "accuracy": 0.8686,
+  "scene_error_pos": {
+    "precision": 0.7778,
+    "recall": 0.1707,
+    "f1": 0.28
+  },
+  "normal_neg": {
+    "precision": 0.8717,
+    "recall": 0.9914,
+    "f1": 0.9277
+  },
+  "macro_f1": 0.6038,
+  "status_dist": {
+    "ok": 290
+  },
+  "pred_scene_dist": {
+    "drink_freezer": 149,
+    "drink_shelf": 101,
+    "case_display": 9,
+    "unknown": 16,
+    "endcap": 6,
+    "snack_shelf": 2,
+    "other": 1,
+    "other_shelf": 6
+  },
+  "tag": "vlm_base",
+  "arm": "VLM 单模型（compensations=[]，4bit serving）",
+  "latency_s": {
+    "mean": 7.852,
+    "p50": 7.857,
+    "p95": 8.996,
+    "total_s": 2277.2
+  },
+  "evaluated_at": "2026-12-11 12:19:02",
+  "prompt_version": "vlm_v3_full"
+}

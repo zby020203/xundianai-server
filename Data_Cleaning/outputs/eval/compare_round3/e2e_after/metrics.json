@@ -1,0 +1,57 @@
+{
+  "total": 290,
+  "judged": 290,
+  "abstain": 0,
+  "no_truth": 0,
+  "abstain_rate": 0.0,
+  "coverage": 1.0,
+  "confusion": {
+    "tp": 36,
+    "fp": 0,
+    "fn": 20,
+    "tn": 234
+  },
+  "accuracy": 0.931,
+  "scene_error_pos": {
+    "precision": 1.0,
+    "recall": 0.6429,
+    "f1": 0.7826
+  },
+  "normal_neg": {
+    "precision": 0.9213,
+    "recall": 1.0,
+    "f1": 0.959
+  },
+  "macro_f1": 0.8708,
+  "status_dist": {
+    "prescreen_filtered": 235,
+    "ok": 55
+  },
+  "pred_scene_dist": {
+    "other_shelf": 8,
+    "drink_shelf": 18,
+    "counter": 10,
+    "snack_shelf": 11,
+    "outdoor": 1,
+    "table": 5,
+    "other": 1,
+    "drink_freezer": 1
+  },
+  "tag": "e2e_after",
+  "arm": "级联后臂：预筛头已训(heads.npz)+VLM round3 merged，compensations=[]",
+  "latency_s": {
+    "mean": 1.153,
+    "p50": 0.123,
+    "p95": 5.738,
+    "total_s": 334.3
+  },
+  "route_dist": {
+    "auto": 290
+  },
+  "degraded_dist": {
+    "detect:disabled": 290,
+    "vlm:prescreen_filtered": 235
+  },
+  "evaluated_at": "2026-12-11 13:31:00",
+  "prompt_version": "vlm_v3_full"
+}

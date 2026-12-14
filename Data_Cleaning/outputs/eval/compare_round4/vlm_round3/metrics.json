@@ -1,0 +1,52 @@
+{
+  "total": 290,
+  "judged": 290,
+  "abstain": 0,
+  "no_truth": 0,
+  "abstain_rate": 0.0,
+  "coverage": 1.0,
+  "confusion": {
+    "tp": 36,
+    "fp": 1,
+    "fn": 20,
+    "tn": 233
+  },
+  "accuracy": 0.9276,
+  "scene_error_pos": {
+    "precision": 0.973,
+    "recall": 0.6429,
+    "f1": 0.7742
+  },
+  "normal_neg": {
+    "precision": 0.9209,
+    "recall": 0.9957,
+    "f1": 0.9569
+  },
+  "macro_f1": 0.8656,
+  "status_dist": {
+    "ok": 290
+  },
+  "pred_scene_dist": {
+    "drink_freezer": 151,
+    "other_shelf": 9,
+    "case_display": 14,
+    "drink_shelf": 88,
+    "counter": 10,
+    "snack_shelf": 11,
+    "outdoor": 1,
+    "table": 5,
+    "other": 1
+  },
+  "tag": "vlm_round3",
+  "arm": "VLM 单模型（compensations=[]，4bit serving）",
+  "image_max_side": 1024,
+  "temperature": 0.0,
+  "latency_s": {
+    "mean": 5.716,
+    "p50": 5.73,
+    "p95": 6.338,
+    "total_s": 1657.6
+  },
+  "evaluated_at": "2026-12-11 17:15:09",
+  "prompt_version": "vlm_v3_full"
+}

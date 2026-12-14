@@ -31,6 +31,7 @@ audit 包 __init__ 轻量（无 torch），vlm/rules 仅依赖 requests/PIL/nump
     #   或临时环境变量：  PowerShell:  $env:DASHSCOPE_API_KEY="sk-xxxx"
     python step5_vlm_pseudo.py
     python step5_vlm_pseudo.py --total 50 --model qwen-vl-max   # 覆盖参数
+    python step5_vlm_pseudo.py --reasoning-effort high           # GPT 系思考强度（reasoning_effort），缺省=模型默认档
     python step5_vlm_pseudo.py                                  # 重跑只跳过成功行，失败行自动重跑
     python step5_vlm_pseudo.py --keep-failed                     # 旧行为：已有行（含失败）全跳过
 
@@ -200,6 +201,9 @@ def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
     et = api.get("enable_thinking", False)
     if et is not None:
         payload["enable_thinking"] = bool(et)
+    # GPT 系思考强度（OpenAI reasoning_effort）：不传=模型默认档；推理 token 计入 max_tokens 预算。
+    if api.get("reasoning_effort"):
+        payload["reasoning_effort"] = api["reasoning_effort"]
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     retries = int(api.get("retries", 2))
     last_err = ""
@@ -229,8 +233,9 @@ def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
                     err += "——疑似思考耗尽 token 预算，确认 wash.api.enable_thinking=false"
                 log.error("[cloud] %s", err)
                 return {"status": "empty_response", "error": err, "raw": ""}
-            log.debug("[cloud] finish_reason=%s completion_tokens=%s thinking_len=%s",
-                      finish, usage.get("completion_tokens"), len(thinking))
+            reasoning_tokens = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+            log.debug("[cloud] finish_reason=%s completion_tokens=%s reasoning_tokens=%s thinking_len=%s",
+                      finish, usage.get("completion_tokens"), reasoning_tokens, len(thinking))
             parsed = vlm.VLMClient._parse(text)
             if parsed.get("parse_error"):
                 return {"status": "parse_error", "error": "输出无法解析为 JSON", "raw": text[:300]}
@@ -245,6 +250,15 @@ def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
 
 def _is_ok(r: dict) -> bool:
     return str(r.get("status", "")).strip().lower() == "ok"
+
+
+def _masked_argv() -> list:
+    """sys.argv 脱敏副本：--api-key 的值替换为 ***，供 run_meta 落盘溯源。"""
+    out, hide = [], False
+    for a in sys.argv:
+        out.append("***" if hide else a)
+        hide = a == "--api-key"
+    return out
 
 
 def _read_rows(csv_path) -> list:
@@ -385,6 +399,9 @@ def main() -> int:
     ap.add_argument("--model", default=None, help="覆盖视觉模型 id（必须支持图片输入）")
     ap.add_argument("--base-url", default=None, help="覆盖 OpenAI 兼容 endpoint")
     ap.add_argument("--api-key", default=None, help="API key（缺省读环境变量，勿写进文件）")
+    ap.add_argument("--reasoning-effort", default=None,
+                    choices=["none", "minimal", "low", "medium", "high"],
+                    help="GPT 系思考强度（OpenAI reasoning_effort）；不传=模型默认档。仅对支持的模型生效")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--mode", default=None, choices=["random", "stratified"],
                     help="抽样模式：random=按类别候选随机抽（默认）；stratified=按 alloc 分层配额")
@@ -415,6 +432,8 @@ def main() -> int:
         api["model"] = args.model
     if args.base_url:
         api["base_url"] = args.base_url
+    if args.reasoning_effort:
+        api["reasoning_effort"] = args.reasoning_effort
     if args.seed is not None:
         samp["seed"] = args.seed
     api.setdefault("base_url", "https://dashscope.aliyuncs.com/compatible-mode/v1")
@@ -539,7 +558,7 @@ def main() -> int:
     inc_jsonl_path = run_dir / "increment.jsonl"
     run_meta = {
         "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "command": sys.argv,
+        "command": _masked_argv(),
         "model": api["model"],
         "prompt_version": cur_ver,
         "mode": mode,
@@ -548,6 +567,9 @@ def main() -> int:
         "stratum_dist": dict(Counter(r.get("stratum") for r in valid)),
         "ledger_csv": str(csv_path),
         "ledger_jsonl": str(jsonl_path),
+        # 记录实际生效值（含 --base-url/--model/--reasoning-effort 等 CLI 覆盖），而非 config 原值。
+        "api_effective": {k: v for k, v in api.items() if k != "api_key"},
+        "sample_effective": {k: samp[k] for k in ("mode", "seed", "total", "alloc", "categories") if k in samp},
         "wash_config": cfg,
     }
 

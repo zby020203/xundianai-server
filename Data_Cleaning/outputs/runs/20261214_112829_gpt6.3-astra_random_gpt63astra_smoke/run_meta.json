@@ -1,0 +1,71 @@
+{
+  "started_at": "2026-12-14 11:28:29",
+  "command": [
+    "step5_vlm_pseudo.py",
+    "--mode",
+    "random",
+    "--total",
+    "1",
+    "--no-resume",
+    "--tag",
+    "gpt63astra_smoke",
+    "--base-url",
+    "https://api.foxapi.cn/v1",
+    "--model",
+    "gpt6.3-astra",
+    "--api-key",
+    "***"
+  ],
+  "model": "gpt6.3-astra",
+  "prompt_version": "wash_v3",
+  "mode": "random",
+  "tag": "gpt63astra_smoke",
+  "sample_planned": 1,
+  "stratum_dist": {
+    "empty_bottle": 1
+  },
+  "ledger_csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_gpt63astra_smoke.csv",
+  "ledger_jsonl": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_raw_gpt63astra_smoke.jsonl",
+  "wash_config": {
+    "api": {
+      "base_url": "http://10.201.224.25:1111/v1",
+      "model": "qwen4-max",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "timeout": 120,
+      "max_tokens": 1500,
+      "temperature": 0.1,
+      "enable_thinking": false,
+      "image_max_side": 1024,
+      "delay_seconds": 1.0,
+      "retries": 2
+    },
+    "sample": {
+      "total": 8165,
+      "seed": 42,
+      "mode": "stratified",
+      "alloc": {
+        "empty_bottle": 1183,
+        "screen": 882,
+        "scene": 800,
+        "depth": 3000,
+        "blackbox": 500,
+        "negative": 1800
+      }
+    },
+    "prompt_version": "wash_v3",
+    "output_csv": "wash_pseudo.csv",
+    "output_jsonl": "wash_pseudo_raw.jsonl"
+  },
+  "finished_at": "2026-12-14 11:28:34",
+  "stats": {
+    "error": 1
+  },
+  "label_dist": {
+    "scene": {},
+    "depth": {},
+    "empty": {},
+    "screen": {}
+  },
+  "retried_failed": 0,
+  "stale_rows_pruned": 0
+}

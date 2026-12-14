@@ -41,6 +41,7 @@ import common
 
 sys.path.insert(0, str(common.AUDIT))
 from audit import vlm                                 # noqa: E402
+from audit.config import Config                       # noqa: E402
 from audit.logutil import get_logger, setup_logging   # noqa: E402
 
 log = get_logger("eval")
@@ -178,7 +179,10 @@ def main() -> int:
     ap.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
     ap.add_argument("--model", default="Qwen3.5-4B")
     ap.add_argument("--api-key", default="local")
-    ap.add_argument("--image-max-side", type=int, default=1024, help="与 audit config 同口径")
+    ap.add_argument("--image-max-side", type=int, default=None,
+                    help="缺省读 audit/config.json vlm.image_max_side（与 e2e 臂同源）；显式传参可做 A/B")
+    ap.add_argument("--temperature", type=float, default=None,
+                    help="缺省读 audit/config.json vlm.temperature（现网 0=贪心，消除采样抖动）")
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--delay", type=float, default=0.0, help="逐图间隔秒（云端网关限流用）")
     ap.add_argument("--limit", type=int, default=0, help="只评前 N 张（脚本自检用，勿用于测试集）")
@@ -218,10 +222,16 @@ def main() -> int:
     log.info("[data] 测试集 %d 张，已评 %d，本次待评 %d → %s",
              len(items), len(done), len(todo), pred_path)
 
+    # 分辨率/温度缺省与 audit 链路同源：只改 config.json 一处，四臂口径一致；CLI 显式传参可覆盖做 A/B。
+    vcfg = Config.load().get("vlm", {})
+    image_max_side = (args.image_max_side if args.image_max_side is not None
+                      else int(vcfg.get("image_max_side", 1024)))
+    temperature = (args.temperature if args.temperature is not None
+                   else float(vcfg.get("temperature", 0.0)))
     client = vlm.VLMClient({
         "api": "openai", "base_url": args.base_url, "model": args.model,
         "api_key": args.api_key, "timeout": args.timeout,
-        "image_max_side": args.image_max_side,
+        "image_max_side": image_max_side, "temperature": temperature,
         "compensations": None if args.compensate else [],
     })
     if todo and not client.available():
@@ -248,6 +258,7 @@ def main() -> int:
     metrics.update({"tag": args.tag, "test_file": str(test_path.resolve()),
                     "model": args.model, "base_url": args.base_url,
                     "compensate": args.compensate,
+                    "image_max_side": image_max_side, "temperature": temperature,
                     "prompt_version": vlm.PROMPT_VERSION,
                     "evaluated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                     "elapsed_seconds": round(time.time() - t0, 1)})

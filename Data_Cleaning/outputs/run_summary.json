@@ -86,39 +86,29 @@
   },
   "step5_wash": {
     "stats": {
-      "ok": 8108,
-      "skipped": 54,
-      "parse_error": 3
+      "ok": 1
     },
     "label_dist": {
       "scene": {
-        "pos": 2064,
-        "unknown": 555,
-        "neg": 5489
+        "neg": 1
       },
       "depth": {
-        "pos": 4324,
-        "unknown": 1644,
-        "neg": 2140
+        "pos": 1
       },
       "empty": {
-        "neg": 7541,
-        "unknown": 555,
-        "pos": 12
+        "neg": 1
       },
       "screen": {
-        "neg": 7518,
-        "pos": 555,
-        "unknown": 35
+        "neg": 1
       }
     },
     "retried_failed": 0,
     "stale_rows_pruned": 0,
-    "model": "qwen4-max",
+    "model": "gpt-6.3-astra",
     "prompt_version": "wash_v3",
-    "mode": "stratified",
-    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo.csv",
-    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified"
+    "mode": "random",
+    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_smoke_high.csv",
+    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261214_143159_gpt-6.3-astra_random_smoke_high"
   },
   "step6_sft": {
     "categories": [

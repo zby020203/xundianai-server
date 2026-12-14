@@ -1,0 +1,61 @@
+{
+  "total": 290,
+  "judged": 290,
+  "abstain": 0,
+  "no_truth": 0,
+  "abstain_rate": 0.0,
+  "coverage": 1.0,
+  "confusion": {
+    "tp": 32,
+    "fp": 0,
+    "fn": 24,
+    "tn": 234
+  },
+  "accuracy": 0.9172,
+  "scene_error_pos": {
+    "precision": 1.0,
+    "recall": 0.5714,
+    "f1": 0.7273
+  },
+  "normal_neg": {
+    "precision": 0.907,
+    "recall": 1.0,
+    "f1": 0.9512
+  },
+  "macro_f1": 0.8393,
+  "status_dist": {
+    "prescreen_filtered": 236,
+    "ok": 54
+  },
+  "pred_scene_dist": {
+    "other_shelf": 6,
+    "drink_shelf": 17,
+    "counter": 10,
+    "snack_shelf": 10,
+    "outdoor": 1,
+    "table": 5,
+    "drink_freezer": 2,
+    "case_display": 3
+  },
+  "tag": "e2e_after",
+  "arm": "级联后臂：预筛头已训(heads.npz)+VLM round3 merged，compensations=[]",
+  "heads": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261211_scene_error_dinov2/heads.npz",
+  "prescreen_threshold": 0.3,
+  "image_max_side": 1024,
+  "temperature": 0.0,
+  "latency_s": {
+    "mean": 1.144,
+    "p50": 0.123,
+    "p95": 5.785,
+    "total_s": 331.9
+  },
+  "route_dist": {
+    "auto": 290
+  },
+  "degraded_dist": {
+    "detect:disabled": 290,
+    "vlm:prescreen_filtered": 236
+  },
+  "evaluated_at": "2026-12-11 17:20:41",
+  "prompt_version": "vlm_v3_full"
+}

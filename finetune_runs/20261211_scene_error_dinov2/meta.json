@@ -1,0 +1,75 @@
+{
+  "trained_at": "2026-12-11 15:19:58",
+  "command": [
+    "audit/scripts/train_prescreen_head.py",
+    "--csv",
+    "Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv",
+    "--category",
+    "scene_error",
+    "--features",
+    "finetune_runs/20261209_scene_error_dinov2/features.npz",
+    "--out",
+    "finetune_runs/20261211_scene_error_dinov2",
+    "--threshold",
+    "0.3"
+  ],
+  "sources": [
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261208_101831_qwen4-max_stratified/increment.csv"
+  ],
+  "categories": [
+    "scene_error"
+  ],
+  "head_path": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261211_scene_error_dinov2/heads.npz",
+  "backbone": {
+    "model_path": "/home/yqsl/桌面/zby/xundian-ai/dinov2-base",
+    "resolution": 224,
+    "device": "cpu",
+    "dim": 768
+  },
+  "split": {
+    "val_ratio": 0.2,
+    "seed": 42,
+    "group_by": "store_id"
+  },
+  "threshold": 0.3,
+  "C": 1.0,
+  "sft_test_exclusion": {
+    "test_size": 290,
+    "excluded_md5": 738,
+    "excluded_dhash": 2,
+    "excluded_total": 740,
+    "near_dup_hamming": 6,
+    "sft_test": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft/sft_test.json"
+  },
+  "sklearn_version": "1.9.1",
+  "results": {
+    "scene_error": {
+      "n_train": 5425,
+      "n_val": 1402,
+      "n_pos": 1909,
+      "n_neg": 4918,
+      "n_stores_train": 2032,
+      "n_stores_val": 508,
+      "val_pos": 396,
+      "val_neg": 1006,
+      "accuracy": 0.9116,
+      "precision": 0.7944,
+      "recall": 0.9268,
+      "f1": 0.8555,
+      "confusion": [
+        [
+          911,
+          95
+        ],
+        [
+          29,
+          367
+        ]
+      ],
+      "threshold": 0.3
+    }
+  },
+  "heads_in_file": [
+    "scene_error_weight"
+  ]
+}

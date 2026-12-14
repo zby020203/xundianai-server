@@ -17,9 +17,9 @@
     "model_path": "/home/yqsl/桌面/zby/xundian-ai/dinov2-base",
     "resolution": 224,
     "device": "cpu",
-    "head_path": "",
+    "head_path": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261211_scene_error_dinov2/heads.npz",
     "categories": ["scene_error"],
-    "threshold": 0.5
+    "threshold": 0.3
   },
   "detector": {
     "enabled": false,
@@ -47,7 +47,7 @@
     "model": "Qwen3.5-4B",
     "timeout": 300,
     "max_tokens": 1500,
-    "temperature": 0.1,
+    "temperature": 0.0,
     "image_max_side": 1024,
     "prompt_path": "",
     "compensations": ["around_override", "behind_to_depth"]
