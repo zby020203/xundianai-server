@@ -1,0 +1,113 @@
+{
+  "started_at": "2026-12-15 09:17:50",
+  "command": [
+    "step5_vlm_pseudo.py",
+    "--ids-file",
+    "outputs/wash_rep_ids.txt",
+    "--tag",
+    "gpt_rep",
+    "--base-url",
+    "https://api.foxapi.cn/v1",
+    "--model",
+    "gpt-6.3-astra",
+    "--reasoning-effort",
+    "high",
+    "--api-key",
+    "***"
+  ],
+  "model": "gpt-6.3-astra",
+  "prompt_version": "wash_v4",
+  "mode": "ids",
+  "tag": "gpt_rep",
+  "sample_planned": 3071,
+  "stratum_dist": {
+    "empty_bottle": 167,
+    "screen": 106,
+    "scene": 220,
+    "depth": 1192,
+    "blackbox": 62,
+    "negative": 1324
+  },
+  "ledger_csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_gpt_rep.csv",
+  "ledger_jsonl": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_raw_gpt_rep.jsonl",
+  "api_effective": {
+    "base_url": "https://api.foxapi.cn/v1",
+    "model": "gpt-6.3-astra",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "timeout": 120,
+    "max_tokens": 1500,
+    "temperature": 0.1,
+    "enable_thinking": false,
+    "image_max_side": 1024,
+    "delay_seconds": 1.0,
+    "retries": 2,
+    "reasoning_effort": "high"
+  },
+  "sample_effective": {
+    "mode": "stratified",
+    "seed": 42,
+    "total": 8165,
+    "alloc": {
+      "empty_bottle": 1183,
+      "screen": 882,
+      "scene": 800,
+      "depth": 3000,
+      "blackbox": 500,
+      "negative": 1800
+    }
+  },
+  "wash_config": {
+    "api": {
+      "base_url": "http://10.201.224.25:1111/v1",
+      "model": "qwen4-max",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "timeout": 120,
+      "max_tokens": 1500,
+      "temperature": 0.1,
+      "enable_thinking": false,
+      "image_max_side": 1024,
+      "delay_seconds": 1.0,
+      "retries": 2
+    },
+    "sample": {
+      "total": 8165,
+      "seed": 42,
+      "mode": "stratified",
+      "alloc": {
+        "empty_bottle": 1183,
+        "screen": 882,
+        "scene": 800,
+        "depth": 3000,
+        "blackbox": 500,
+        "negative": 1800
+      }
+    },
+    "prompt_version": "wash_v4",
+    "output_csv": "wash_pseudo.csv",
+    "output_jsonl": "wash_pseudo_raw.jsonl"
+  },
+  "finished_at": "2026-12-15 09:27:22",
+  "stats": {
+    "skipped": 3029,
+    "ok": 42
+  },
+  "label_dist": {
+    "scene": {
+      "neg": 25,
+      "pos": 17
+    },
+    "depth": {
+      "pos": 25,
+      "neg": 4,
+      "unknown": 13
+    },
+    "empty": {
+      "neg": 42
+    },
+    "screen": {
+      "neg": 42
+    }
+  },
+  "retried_failed": 42,
+  "stale_rows_pruned": 42
+}

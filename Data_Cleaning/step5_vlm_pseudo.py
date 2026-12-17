@@ -14,7 +14,7 @@
 - vlm._b64 缩略图、VLMClient._parse 解析（标签直出，不再走 _normalize 补偿层）；
 - 场景白名单交叉核对复用 vlm.SCENE_WHITELIST（已知枚举集本地镜像），与识别口径同源。
 audit 包 __init__ 轻量（无 torch），vlm/rules 仅依赖 requests/PIL/numpy，正常 import 即可。
-洗数据 PROMPT(wash_v3) 为**标签直出**：强模型直接输出空瓶/纵深/场景三类摆拍标签 + is_screen，
+洗数据 PROMPT(wash_v4) 为**标签直出**：强模型直接输出空瓶/纵深/场景三类摆拍标签 + is_screen，
 无需 2B 的观察补偿层；场景另保留 scene 枚举做白名单交叉核对（QA 旗标）。
 
 三态伪标签
@@ -32,6 +32,7 @@ audit 包 __init__ 轻量（无 torch），vlm/rules 仅依赖 requests/PIL/nump
     python step5_vlm_pseudo.py
     python step5_vlm_pseudo.py --total 50 --model qwen-vl-max   # 覆盖参数
     python step5_vlm_pseudo.py --reasoning-effort high           # GPT 系思考强度（reasoning_effort），缺省=模型默认档
+    python step5_vlm_pseudo.py --ids-file outputs/wash_rep_ids.txt  # 只洗名单（代表图，去重后每图一张）
     python step5_vlm_pseudo.py                                  # 重跑只跳过成功行，失败行自动重跑
     python step5_vlm_pseudo.py --keep-failed                     # 旧行为：已有行（含失败）全跳过
 
@@ -65,13 +66,15 @@ log = get_logger("wash")
 _SCENE_KNOWN = vlm.SCENE_WHITELIST | {
     "snack_shelf", "other_shelf", "counter", "table", "outdoor", "storage", "screen", "other"}
 
-PROMPT_VERSION = "wash_v3"
+PROMPT_VERSION = "wash_v4"
 
 # 洗数据提示词（标签直出）：强模型直接打摆拍三类标签，口径写进提示词；看不清填 unknown，禁止猜测。
 # 空瓶≥1 即实锤（不设数量门槛）；纵深三态（遮挡=unknown）；场景白名单制；is_screen 作拍屏幕信号+摆拍护栏。
 # wash_v3 只改纵深条款（单变量，便于 A/B 归因）：从"认品牌"降为"认包装视觉族"，并堵住
 # "元气自家多 SKU 形态不同被误判他牌"与"元气他牌混放被当纵深不足"两个洞。
 # 空瓶条款暂不动：业务表「空瓶」口径与导师定义是否同义尚未人工裁决，改了会污染对比归因。
+# wash_v4 只改场景条款（单变量）：补齐与推理问卷(audit/audit/prompt_vlm.json)的两处口径——
+# 冰柜顶/盖上摆瓶不算饮料冰柜（归 counter/table=场景错误）、割箱堆箱仅认割箱露出饮料的堆放。
 WASH_PROMPT = """你是零售巡店图像审核员，直接给图片打摆拍问题标签。先看清证据再下结论，看不清的填 unknown，禁止猜测。
 元气森林产品：气泡水、外星人电解质水、维C水、维B水、冰茶、好望水。
 标签口径：
@@ -82,7 +85,7 @@ WASH_PROMPT = """你是零售巡店图像审核员，直接给图片打摆拍问
   ③ 后方能看出元气家族视觉族（白/黄/绿/紫/橙盖+浅色透明瓶身，或同款重复多排）→ false。元气自家不同SKU（气泡水细圆瓶/外星人方瓶运动盖/冰茶大瓶）形态不同但都算元气，不得仅因形态与前排不同就判true；
   ④ 后方被前排遮挡、只见缝隙或一片瓶身，无法确认上述任何一条 → "unknown"，禁止猜测。
   后方元气与他牌混放、只要确实还有元气产品 → false（定义是"有元气即合格"）。单排等距正对镜头往往是摆拍，整齐不是合格依据。
-- scene_error（场景错误）：合法场景仅限 饮料货架/饮料冰柜(含他司)/割箱堆箱/端架，其余(零食文具货架/收银台/餐区桌面/路边/仓库等)=true，合法=false。
+- scene_error（场景错误）：合法场景仅限 饮料货架/饮料冰柜(冰柜柜体内部,含他司)/割箱堆箱(纸箱割开露出饮料的堆放)/端架，其余(零食文具货架/收银台/餐区桌面/路边/仓库等)=true，合法=false。注意：冰柜顶部或柜盖上摆瓶不算饮料冰柜，归 counter/table，=true；未割箱的整箱堆垛不算割箱堆箱。
 - is_screen（拍屏幕）：翻拍屏幕/显示器/电视=true（UI、状态栏、机身边框、摩尔纹、拼接缝），否则=false。
 
 只输出 JSON：
@@ -261,6 +264,17 @@ def _masked_argv() -> list:
     return out
 
 
+def _read_ids(path: str) -> list:
+    """读 image_id 名单（每行一个，# 开头为注释，空行忽略），去重保序。"""
+    ids = []
+    with open(path, "r", encoding="utf-8-sig") as f:
+        for line in f:
+            s = line.split("#", 1)[0].strip()
+            if s and s not in ids:
+                ids.append(s)
+    return ids
+
+
 def _read_rows(csv_path) -> list:
     """读已有 wash CSV（无文件/无 image_id 的行剔除）。"""
     if not os.path.exists(csv_path):
@@ -408,6 +422,9 @@ def main() -> int:
     ap.add_argument("--stratum", default=None,
                     help="定向直抽某个 stratum（如 negative/blackbox），绕开 cand_* 候选过滤；"
                          "用于负例池可信度这类定向实验，优先于 --mode")
+    ap.add_argument("--ids-file", default=None,
+                    help="只洗名单里的 image_id（每行一个，export_rep_ids.py 生成）；优先于 --mode/--stratum。"
+                         "用于代表图打标：名单已按内容组去重，洗完不会出现同图多份标签")
     ap.add_argument("--tag", default=None,
                     help="给本次产物文件名加后缀（wash_pseudo_<tag>.csv），把不同抽样池/实验分开存，"
                          "避免负例池实验与纵深 A/B 混在同一张表里")
@@ -441,7 +458,20 @@ def main() -> int:
     mode = str(args.mode or samp.get("mode", "random")).lower()
     seed = int(samp.get("seed", common.load_config().get("seed", 42)))
     rows = common.read_csv(common.WORKLIST_PATH)
-    if args.stratum:
+    if args.ids_file:
+        # 名单模式：不再抽样，只洗名单内的图（代表图清单由 export_rep_ids.py 按内容组生成）。
+        wanted = _read_ids(args.ids_file)
+        if not wanted:
+            log.error("[sample] 名单为空：%s", args.ids_file)
+            return 2
+        id_set = set(wanted)
+        picked = [r for r in rows if r.get("image_id") in id_set]
+        missing = len(id_set - {r.get("image_id") for r in picked})
+        if missing:
+            log.warning("[sample] 名单里 %s 个 id 不在 worklist，跳过", missing)
+        mode = "ids"
+        log.info("[sample] 名单模式 %s：名单 %s 个 id，worklist 命中 %s 张", args.ids_file, len(id_set), len(picked))
+    elif args.stratum:
         # 定向直抽：negative/blackbox 池的 cand_* 全为 0，走 random 模式会抽到 0 张，
         # 所以这里绕开候选过滤，直接按 stratum 取池。用于"业务「无」能不能当负例"这类实验。
         pool = [r for r in rows if r.get("stratum") == args.stratum]
@@ -522,6 +552,10 @@ def main() -> int:
     common.ensure_dirs()
     # 口径升级先归档：旧 prompt_version 的行移出主表存为基线，本次全量重洗（A/B 对比用）。
     cur_ver = str(cfg.get("prompt_version", PROMPT_VERSION))
+    if cur_ver != PROMPT_VERSION:
+        # 提示词正文来自代码常量，版本号若只在代码里升级而 config 未同步，产物会被打上旧版本号（溯源失真）。
+        log.warning("[version] config.json wash.prompt_version=%s 与代码 PROMPT_VERSION=%s 不一致，"
+                    "产物按 config 记为 %s；改过 WASH_PROMPT 请同步两者", cur_ver, PROMPT_VERSION, cur_ver)
     archived, arch_jsonl, arch_files = archive_other_versions(csv_path, jsonl_path, cur_ver)
     if archived or arch_jsonl:
         log.warning("[version] 口径=%s：CSV %s 行 + 原始响应 %s 条已归档到 %s/，本次重洗",

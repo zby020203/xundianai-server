@@ -28,7 +28,9 @@
 监督信号口径（三态 → 问卷字段，绝不编造）
 ----------------------------------------
 - 只监督已交付类别中三态为 pos/neg 的字段；unknown 与未交付类别一律填中性值
-  （scene/depth=unknown、empty_bottle_count=-1、is_screen=false），不当负例。
+  （scene/depth=unknown、is_screen=false），不当负例。
+- empty_bottle_count 不设哨兵：空瓶无监督的样本直接不写该字段（推理侧缺字段即按不可判处理）。
+  曾用 -1 表示未监督，但 round5 训练集 70% 样本答案为 -1，SFT 把哨兵学成了默认答案（273/274 张答 -1），空瓶功能整体失效。
 - depth：pseudo_depth pos→no（纵深不足）/ neg→yes；empty：pos→1（wash 无计数，
   保守取"至少 1 支"）/ neg→0；screen：pos→true / neg→false。
 - scene：pos 取 wash 的非白名单枚举（缺失/矛盾时退 other）；neg 只采信白名单枚举，
@@ -36,6 +38,8 @@
 - around/behind/empty_obs：wash_v3 是标签直出、无逐字段观察，统一填 unknown，
   不编造观察文本；reason 用 wash 的 evidence 原文（强模型真实观察依据）。
 - 样本入选条件：至少一个已交付类别拿到 pos/neg 监督；否则整行排除。
+- 业务「正常陈列」可用作空瓶负例（--empty-truth-neg）：正例=stratum empty_bottle，负例=stratum negative，
+  其余行该类无监督；此口径下 VLM 对空瓶的原判一律弃用（实测 VLM 对业务空瓶正例几乎全判否，不可信）。
 
 用法
 ----
@@ -156,11 +160,12 @@ def build_answer(row: dict, delivered: set) -> tuple:
         "empty_obs": "unknown",
         "scene": scene,
         "is_screen": is_screen,
-        "empty_bottle_count": count,
         "single_row": False,
         "confidence": round(conf, 2),
         "reason": str(row.get("evidence", "")).strip() or "unknown",
     }
+    if count >= 0:  # 空瓶有监督才写计数；无监督不写该字段（不用 -1 哨兵）
+        answer["empty_bottle_count"] = count
     return answer, supervised
 
 
@@ -219,6 +224,83 @@ def build_dataset(rows: list, delivered: set) -> tuple:
 def _stratum_key(supervised: dict) -> str:
     """分层键 = 该样本拿到监督的 (类别, 极性) 组合，保证测试集正负比例与全集一致。"""
     return "|".join(f"{c}:{p}" for c, p in sorted(supervised.items())) or "none"
+
+
+# 业务表单真值：类别 → (正例 stratum, 改写 reason 用的中性描述, VLM 非判否时是否保留原观察, 负例 stratum 或 None)。
+# 业务确认这些标记即真值，优先于 VLM 伪标签。空瓶：VLM 对空瓶近乎全判否，原观察几乎必与真值矛盾，一律整句替换；
+# 纵深：VLM 判不确定的原观察多含场景等有效信息，保留并前置中性描述。
+TRUTH_STRATUM = {
+    "empty": ("empty_bottle", "陈列面存在无液体空瓶", False, "negative"),   # 表单「摆拍形式=空瓶」/「正常陈列」
+    "depth": ("depth", "陈列面纵深不足", True, None),                         # 表单「摆拍形式=纵深不足」
+}
+EMPTY_TRUTH_STRATUM, EMPTY_TRUTH_REASON = TRUTH_STRATUM["empty"][:2]   # 兼容旧名
+
+
+def apply_truth(rows: list, cat: str, with_neg: bool = False) -> tuple:
+    """把 <cat> 类的标签改用业务表单真值，其余类别仍用 VLM 伪标签。返回 (改写后的行副本, 业务正例数)。
+
+    正例：stratum 命中 → pseudo_<cat>=1，其他类别监督保留。
+    reason：VLM 对业务正例常判否/不确定，其 evidence 会与真值矛盾（如"瓶身饱满无空瓶"、"后排可见同系列"）。
+    VLM 判否的行整句换成中性描述；判不确定的行在原观察前加上中性描述（保留场景等其他类别的观察依据）。
+    负例（缺省）：沿用 VLM 的判否。其他 stratum 没有业务证据（表单单选，没勾不等于没有），不当负例。
+    负例（with_neg）：stratum 命中 TRUTH_STRATUM 的负例项 → 判否；其余非正例行该类弃用 VLM 原判（改 unknown）。
+    """
+    stratum, reason, keep_orig, neg_stratum = TRUTH_STRATUM[cat]
+    col = "pseudo_" + cat
+    out, n_pos, n_neg_flip, n_pos_vlm = [], 0, 0, 0
+    n_neg_biz, n_drop = 0, 0
+    for r in rows:
+        r = dict(r)
+        st = r.get("stratum")
+        if st == stratum:
+            n_pos += 1
+            vlm = str(r.get(col, "")).strip()
+            orig = str(r.get("evidence", "")).strip()
+            if vlm == "1":
+                n_pos_vlm += 1
+            if vlm == "0" or not keep_orig:
+                n_neg_flip += vlm == "0"
+                r["evidence"] = reason
+            else:
+                r["evidence"] = f"{reason}；{orig}" if orig else reason
+            r[col] = "1"
+        elif with_neg:
+            if neg_stratum and st == neg_stratum:
+                r[col] = "0"
+                n_neg_biz += 1
+            else:
+                n_drop += str(r.get(col, "")).strip() != ""
+                r[col] = ""
+        out.append(r)
+    if with_neg:
+        log.info("[%s] 用业务真值：正例 stratum=%s %d（VLM 原判 否 %d / 不确定 %d / 正 %d）；"
+                 "负例 stratum=%s %d；其余行弃用 VLM 原判 %d 行",
+                 cat, stratum, n_pos, n_neg_flip, n_pos - n_neg_flip - n_pos_vlm, n_pos_vlm,
+                 neg_stratum, n_neg_biz, n_drop)
+    else:
+        log.info("[%s] 用业务真值：stratum=%s 正例 %d（VLM 原判 否 %d / 不确定 %d / 正 %d）；负例沿用 VLM",
+                 cat, stratum, n_pos, n_neg_flip, n_pos - n_neg_flip - n_pos_vlm, n_pos_vlm)
+    return out, n_pos
+
+
+def apply_neg_ratio(rows: list, cat: str, neg_ratio: float | None, seed: int) -> tuple:
+    """把 <cat> 的负例确定性下采样到 正例数×neg_ratio（就地修改）。被裁的行该类改为 unknown，其他监督保留。
+    返回 (保留负例数, 剔除负例数)。"""
+    col = "pseudo_" + cat
+    n_pos = sum(1 for r in rows if str(r.get(col, "")).strip() == "1")
+    neg_cands = [str(r.get("image_id")) for r in rows if str(r.get(col, "")).strip() == "0"]
+    drop = set()
+    if neg_ratio and n_pos and len(neg_cands) > n_pos * neg_ratio:
+        keep = int(round(n_pos * neg_ratio))
+        picked = set(random.Random(seed).sample(neg_cands, keep))
+        drop = set(neg_cands) - picked
+    for r in rows:
+        if str(r.get("image_id")) in drop:
+            r[col] = ""
+    if drop:
+        log.info("[%s] 负例下采样 1:%g → 保留 %d，剔除 %d（该类改 unknown，其他监督保留）",
+                 cat, neg_ratio, len(neg_cands) - len(drop), len(drop))
+    return len(neg_cands) - len(drop), len(drop)
 
 
 NEAR_DUP_HAMMING = 6  # dHash 汉明距离 <= 此值视为同内容近重复（连拍/重编码）
@@ -348,6 +430,27 @@ def main() -> int:
     ap.add_argument("--out", default=None, help="输出目录（默认 outputs/sft）")
     ap.add_argument("--fresh", action="store_true",
                     help="忽略已有 manifest，类别/来源从零开始（重开实验用；测试集锁定一并重置）")
+    ap.add_argument("--lock-from", default=None,
+                    help="沿用另一输出目录 manifest.json 的锁定测试集名单（只取 split，不并入其类别/来源）；"
+                         "换标签源（如 GPT 代表图 CSV）重建训练集但保持测试集不变，指标可与旧轮直接对比")
+    ap.add_argument("--exclude-ids", default=None,
+                    help="剔除名单（每行一个 image_id，# 注释），如业务员拼接合成的照片；训练与测试一并剔除。"
+                         "注意若名单命中锁定测试集，测试集会缩水，与旧轮指标不完全可比")
+    ap.add_argument("--empty-truth", dest="truth", action="append_const", const="empty", default=[],
+                    help="空瓶标签改用业务表单真值（stratum=empty_bottle → 正例），不再用 VLM 伪标签；"
+                         "需 --categories 含 empty，其余类别不受影响")
+    ap.add_argument("--empty-truth-neg", dest="truth_neg", action="append_const", const="empty", default=[],
+                    help="空瓶负例也用业务表单真值（stratum=negative「正常陈列」→ 负例），其余行弃用 VLM 对空瓶的原判；"
+                         "需同时传 --empty-truth")
+    ap.add_argument("--depth-truth", dest="truth", action="append_const", const="depth",
+                    help="纵深不足标签改用业务表单真值（stratum=depth → 正例，含 VLM 判不确定的图）；"
+                         "需 --categories 含 depth，其余类别不受影响")
+    ap.add_argument("--empty-neg-ratio", type=float, default=None,
+                    help="空瓶负例下采样到 正例数×比值（如 4 表示 pos:neg=1:4）；缺省不下采样")
+    ap.add_argument("--depth-neg-ratio", type=float, default=None,
+                    help="纵深不足负例下采样，含义同 --empty-neg-ratio")
+    ap.add_argument("--screen-neg-ratio", type=float, default=None,
+                    help="拍屏负例下采样，含义同 --empty-neg-ratio（拍屏正例极少，建议设置）")
     ap.add_argument("--test-ratio", type=float, default=0.1,
                     help="首次切分的测试集比例（默认 0.1）；manifest 已锁定时不生效")
     ap.add_argument("--split-seed", type=int, default=42,
@@ -371,6 +474,12 @@ def main() -> int:
             prev = json.load(f)
     elif args.fresh and manifest_path.is_file():
         log.warning("[manifest] --fresh：忽略历史 manifest（类别/来源从零开始）")
+    if args.lock_from:
+        # 只借用锁定测试集名单，不并入来源/类别（否则旧 CSV 会与新标签源同 id 混源）。
+        with open(args.lock_from, "r", encoding="utf-8") as f:
+            prev["split"] = json.load(f).get("split", {})
+        log.info("[split] 沿用 %s 的锁定测试集（%d 个代表）", args.lock_from,
+                 len(prev["split"].get("test_ids", [])))
 
     # 累积回放：类别与来源都取并集，旧类数据每次全量重建，绝不只训新类。
     old_cats = [c for c in prev.get("categories", []) if c in CATEGORIES]
@@ -401,6 +510,29 @@ def main() -> int:
     rows, bad, total = load_rows(sources)
     log.info("[data] 来源 %d 个共 %d 行 → status=ok 去重后 %d 行（剔除 %s）",
              len(sources), total, len(rows), dict(bad) or "无")
+    excluded_n = 0
+    if args.exclude_ids:
+        drop = {s.split("#", 1)[0].strip() for s in open(args.exclude_ids, encoding="utf-8-sig")}
+        drop.discard("")
+        before = len(rows)
+        rows = [r for r in rows if str(r.get("image_id")) not in drop]
+        excluded_n = before - len(rows)
+        log.info("[exclude] 按 %s 剔除 %d 行（名单 %d 个 id）", args.exclude_ids, excluded_n, len(drop))
+    if set(args.truth_neg) - set(args.truth):
+        log.error("[config] --empty-truth-neg 需同时传 --empty-truth")
+        return 2
+    for cat in args.truth:
+        if cat not in delivered:
+            log.error("[%s] --%s-truth 需 --categories 包含 %s", cat, cat, cat)
+            return 2
+        rows, _ = apply_truth(rows, cat, cat in args.truth_neg)
+    for cat in ("empty", "depth", "screen"):
+        ratio = getattr(args, cat + "_neg_ratio")
+        if ratio:
+            if cat not in delivered:
+                log.error("[%s] --%s-neg-ratio 需 --categories 包含 %s", cat, cat, cat)
+                return 2
+            apply_neg_ratio(rows, cat, ratio, args.split_seed)
     samples, ids, strata, stats, per_class = build_dataset(rows, delivered)
     train, test, split_meta = split_samples(samples, ids, strata,
                                             prev.get("split", {}),
@@ -477,6 +609,11 @@ def main() -> int:
         "train_samples": len(train),
         "test_samples": len(test),
         "per_class": {c: dict(per_class[c]) for c in sorted(delivered)},
+        "truth": {**{c: "stratum:" + TRUTH_STRATUM[c][0] for c in args.truth},
+                  **{c + "_neg": "stratum:" + TRUTH_STRATUM[c][3] for c in args.truth_neg}},
+        "neg_ratio": {c: getattr(args, c + "_neg_ratio") for c in ("empty", "depth", "screen")
+                      if getattr(args, c + "_neg_ratio")},
+        "excluded_ids": {"file": args.exclude_ids, "rows": excluded_n} if args.exclude_ids else None,
         "split": split_meta,
         "history": history,
     }

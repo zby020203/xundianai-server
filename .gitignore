@@ -126,6 +126,24 @@ finetune_runs/**/running_log.txt
 # predictions.csv 是逐图明细（每次重跑全量改写、可随时重算），不入库。
 Data_Cleaning/outputs/eval/**/predictions.csv
 
+# ===== 数据集本体 / 运行副本 / 本地测试图（体积大且可由脚本重建，不入库）=====
+# SFT 数据集本体（sft_sharegpt.json / sft_train.json / sft_test.json / head_train.csv，
+# step6 可由清洗台账整份重建，单轮就有十几 MB）；只保留 manifest.json（切分与锁定名单台账，重建时按它复核）
+Data_Cleaning/outputs/sft*/*.json
+Data_Cleaning/outputs/sft*/*.csv
+!Data_Cleaning/outputs/sft*/manifest.json
+# step5 每次运行的 increment.csv / increment.jsonl 是总账 wash_pseudo_*.csv/.jsonl 的子集副本（纯重复），
+# 只保留 run_meta.json（启动命令与 wash 配置快照）
+Data_Cleaning/outputs/runs/*/increment.*
+# merge 导出目录：权重本体已被 *.safetensors 排除，剩下的是 config / index / Modelfile 碎片；
+# chat_template.jinja 保留（前缀同源审计要逐字节比对）
+finetune_runs/**/merged/*
+!finetune_runs/**/merged/chat_template.jinja
+# OOM 等原因中断后废弃的训练目录
+finetune_runs/**/lora_aborted_*/
+# 本地手工测试用的样图与批量预测输出
+/test/
+
 # 服务运行时 PID 文件：start_server.sh 每次重启都改写，进库只会制造假 diff。
 # ⚠ serving/server.pid 在本条规则之前已被跟踪，.gitignore 对其无效，
 #   需补一次 git rm --cached serving/server.pid 才能真正移出（文件保留在磁盘）。

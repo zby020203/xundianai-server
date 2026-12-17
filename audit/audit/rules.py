@@ -88,9 +88,11 @@ def rule_empty_bottle(vlm: Dict[str, object], det: Optional[Dict[str, object]] =
         return False, 0.0, "空瓶数量不可判（unknown），不判"
     if n == 0:
         return False, 0.0, "陈列面未见空瓶"
-    # 自矛盾护栏：计数>0 但观察/结论明确否定空瓶（2B 实测会鹦鹉学舌+幻觉计数）→ 低置信转人工。
+    # 自矛盾护栏：计数>0 但观察/结论明确否定空瓶（2B 实测会鹦鹉学舌+幻觉计数 ）→ 低置信转人工。
+    # 注意不能把「无液体空瓶」当否定——它表示「无液体的空瓶」，是肯定空瓶存在的说法
+    # （step6 给业务空瓶正例写的 reason 就是「陈列面存在无液体空瓶」），否则空瓶正例永远被判自相矛盾。
     obs = str(vlm.get("empty_obs") or "") + str(vlm.get("reason") or "")
-    if re.search(r"无(液体|液)?空瓶|没有空瓶|未见空瓶", obs):
+    if re.search(r"无空瓶|没有空瓶|未见(明显)?空瓶|不存在空瓶", obs):
         return True, EMPTY_LOW_CONF, f"计数={n} 与观察/结论‘无空瓶’自相矛盾，低置信转人工复核"
     if n < EMPTY_AUTO_COUNT:
         return True, EMPTY_LOW_CONF, f"见 {n} 支空瓶（孤立少量，低置信转人工复核）{_obs(vlm, 'empty_obs')}"

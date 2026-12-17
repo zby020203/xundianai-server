@@ -1,0 +1,107 @@
+{
+  "total": 274,
+  "judged": 259,
+  "abstain": 15,
+  "no_truth": 0,
+  "abstain_rate": 0.0547,
+  "coverage": 0.9453,
+  "confusion": {
+    "tp": 14,
+    "fp": 23,
+    "fn": 15,
+    "tn": 207
+  },
+  "accuracy": 0.8533,
+  "scene_error_pos": {
+    "precision": 0.3784,
+    "recall": 0.4828,
+    "f1": 0.4242
+  },
+  "normal_neg": {
+    "precision": 0.9324,
+    "recall": 0.9,
+    "f1": 0.9159
+  },
+  "macro_f1": 0.6701,
+  "status_dist": {
+    "ok": 274
+  },
+  "pred_scene_dist": {
+    "drink_shelf": 78,
+    "drink_freezer": 134,
+    "other_shelf": 34,
+    "unknown": 15,
+    "endcap": 2,
+    "snack_shelf": 2,
+    "other": 1,
+    "case_display": 8
+  },
+  "tag": "e2e_before",
+  "per_class": {
+    "scene": {
+      "tp": 14,
+      "fp": 23,
+      "fn": 15,
+      "tn": 207,
+      "abstain": 15,
+      "no_truth": 0,
+      "precision": 0.3784,
+      "recall": 0.4828,
+      "f1": 0.4242
+    },
+    "depth": {
+      "tp": 66,
+      "fp": 46,
+      "fn": 4,
+      "tn": 4,
+      "abstain": 115,
+      "no_truth": 39,
+      "precision": 0.5893,
+      "recall": 0.9429,
+      "f1": 0.7253
+    },
+    "empty": {
+      "tp": 4,
+      "fp": 8,
+      "fn": 10,
+      "tn": 58,
+      "abstain": 0,
+      "no_truth": 194,
+      "precision": 0.3333,
+      "recall": 0.2857,
+      "f1": 0.3077
+    },
+    "screen": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 274,
+      "abstain": 0,
+      "no_truth": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "arm": "级联前臂：预筛头未训(全放行)+VLM基座，compensations=现网",
+  "heads": "",
+  "prescreen_threshold": 0.3,
+  "image_max_side": 1024,
+  "temperature": 0.0,
+  "latency_s": {
+    "mean": 8.012,
+    "p50": 8.025,
+    "p95": 9.142,
+    "total_s": 2195.3
+  },
+  "route_dist": {
+    "auto": 217,
+    "human": 57
+  },
+  "degraded_dist": {
+    "prescreen:head_untrained": 274,
+    "detect:disabled": 274
+  },
+  "evaluated_at": "2026-12-17 10:50:14",
+  "prompt_version": "vlm_v3_full"
+}

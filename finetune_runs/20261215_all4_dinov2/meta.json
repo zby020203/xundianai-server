@@ -1,0 +1,161 @@
+{
+  "trained_at": "2026-12-15 11:53:42",
+  "command": [
+    "train_prescreen_head.py",
+    "--csv",
+    "../../Data_Cleaning/outputs/sft_gpt/head_train.csv",
+    "--category",
+    "scene_error",
+    "depth_insufficient",
+    "empty_bottle",
+    "screen",
+    "--sft-test",
+    "../../Data_Cleaning/outputs/sft_gpt/sft_test.json",
+    "--val-ratio",
+    "0.1",
+    "--out",
+    "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261215_all4_dinov2"
+  ],
+  "sources": [
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft_gpt/head_train.csv"
+  ],
+  "categories": [
+    "scene_error",
+    "depth_insufficient",
+    "empty_bottle",
+    "screen"
+  ],
+  "head_path": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261215_all4_dinov2/heads.npz",
+  "backbone": {
+    "model_path": "/home/yqsl/桌面/zby/xundian-ai/dinov2-base",
+    "resolution": 224,
+    "device": "cpu",
+    "dim": 768
+  },
+  "split": {
+    "val_ratio": 0.1,
+    "seed": 42,
+    "group_by": "store_id"
+  },
+  "threshold": 0.5,
+  "C": 1.0,
+  "sft_test_exclusion": {
+    "test_size": 274,
+    "excluded_md5": 0,
+    "excluded_dhash": 0,
+    "excluded_total": 0,
+    "near_dup_hamming": 6,
+    "sft_test": [
+      "../../Data_Cleaning/outputs/sft_gpt/sft_test.json"
+    ]
+  },
+  "sklearn_version": "1.9.1",
+  "results": {
+    "scene_error": {
+      "n_train": 2332,
+      "n_val": 263,
+      "n_pos": 493,
+      "n_neg": 2102,
+      "n_stores_train": 2177,
+      "n_stores_val": 242,
+      "val_pos": 32,
+      "val_neg": 231,
+      "accuracy": 0.9125,
+      "precision": 0.6216,
+      "recall": 0.7188,
+      "f1": 0.6667,
+      "confusion": [
+        [
+          217,
+          14
+        ],
+        [
+          9,
+          23
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "depth_insufficient": {
+      "n_train": 1935,
+      "n_val": 205,
+      "n_pos": 1422,
+      "n_neg": 718,
+      "n_stores_train": 1803,
+      "n_stores_val": 200,
+      "val_pos": 137,
+      "val_neg": 68,
+      "accuracy": 0.8341,
+      "precision": 0.9187,
+      "recall": 0.8248,
+      "f1": 0.8692,
+      "confusion": [
+        [
+          58,
+          10
+        ],
+        [
+          24,
+          113
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "empty_bottle": {
+      "n_train": 694,
+      "n_val": 75,
+      "n_pos": 154,
+      "n_neg": 615,
+      "n_stores_train": 679,
+      "n_stores_val": 75,
+      "val_pos": 9,
+      "val_neg": 66,
+      "accuracy": 0.8,
+      "precision": 0.3125,
+      "recall": 0.5556,
+      "f1": 0.4,
+      "confusion": [
+        [
+          55,
+          11
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "screen": {
+      "n_train": 2381,
+      "n_val": 262,
+      "n_pos": 48,
+      "n_neg": 2595,
+      "n_stores_train": 2213,
+      "n_stores_val": 246,
+      "val_pos": 6,
+      "val_neg": 256,
+      "accuracy": 0.9924,
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "confusion": [
+        [
+          256,
+          0
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "threshold": 0.5
+    }
+  },
+  "heads_in_file": [
+    "depth_insufficient_weight",
+    "empty_bottle_weight",
+    "scene_error_weight",
+    "screen_weight"
+  ]
+}

@@ -106,7 +106,7 @@ def _fingerprint(path: Path):
     return md5, np.packbits((a[:, 1:] > a[:, :-1]).flatten())
 
 
-def exclude_sft_test(rows: list) -> tuple:
+def exclude_sft_test(rows: list, test_paths: list | None = None) -> tuple:
     """内容组级排除锁定测试集：md5 相同 ∪ dHash 汉明<=NEAR_DUP_HAMMING 的行一律剔除。
 
     为什么必须排除：B 头若训过测试图（同字节副本/近重复），e2e 级联臂的预筛分数
@@ -115,16 +115,19 @@ def exclude_sft_test(rows: list) -> tuple:
     （后续提特征阶段自然剔除）。返回 (保留行, 统计)。
     """
     import json as _json
-    test_path = common.OUTPUTS / "sft" / "sft_test.json"
-    if not test_path.is_file():
-        print(f"[exclude] 未找到锁定测试集 {test_path}，跳过排除", flush=True)
-        return rows, {"skipped": "sft_test.json not found"}
+    test_paths = [Path(p) for p in (test_paths or [common.OUTPUTS / "sft" / "sft_test.json"])]
     test_fps = []
-    for s in _json.loads(test_path.read_text(encoding="utf-8")):
-        try:
-            test_fps.append(_fingerprint(Path(s["images"][0])))
-        except Exception:
+    for test_path in test_paths:
+        if not test_path.is_file():
+            print(f"[exclude] 未找到锁定测试集 {test_path}，跳过", flush=True)
             continue
+        for s in _json.loads(test_path.read_text(encoding="utf-8")):
+            try:
+                test_fps.append(_fingerprint(Path(s["images"][0])))
+            except Exception:
+                continue
+    if not test_fps:
+        return rows, {"skipped": "sft_test.json not found"}
     test_md5 = {m for m, _ in test_fps}
     test_hash = np.stack([h for _, h in test_fps]) if test_fps else None
     table = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
@@ -151,7 +154,7 @@ def exclude_sft_test(rows: list) -> tuple:
         kept.append(r)
     stats = {"test_size": len(test_fps), "excluded_md5": by_md5,
              "excluded_dhash": by_dhash, "excluded_total": by_md5 + by_dhash,
-             "near_dup_hamming": NEAR_DUP_HAMMING, "sft_test": str(test_path)}
+             "near_dup_hamming": NEAR_DUP_HAMMING, "sft_test": [str(p) for p in test_paths]}
     print(f"[exclude] 锁定测试集 {len(test_fps)} 张：剔除 md5 同图 {by_md5} 行 + "
           f"近重复 {by_dhash} 行（dHash<={NEAR_DUP_HAMMING}）", flush=True)
     return kept, stats
@@ -281,6 +284,9 @@ def main() -> int:
     ap.add_argument("--features", default=None,
                     help="特征缓存读取路径（缺省 <out>/features.npz）；显式指定即视为复用，"
                          "写回始终落 <out>/features.npz（不覆写来源缓存）")
+    ap.add_argument("--sft-test", action="append", default=None,
+                    help="锁定测试集 sft_test.json 路径（可多次，缺省 outputs/sft/sft_test.json）；"
+                         "训练头前按内容组排除其全部图片")
     ap.add_argument("--no-exclude-sft-test", action="store_true",
                     help="关闭锁定测试集内容组排除（仅复现旧口径用；默认排除，防预筛头见过测试图）")
     ap.add_argument("--dry-run", action="store_true", help="只统计标签/店分布，不提特征不训练")
@@ -297,7 +303,7 @@ def main() -> int:
     # 公平性闸门：B 头不得训过锁定测试集（内容组级），否则 e2e 级联臂预筛指标偏乐观。
     exclusion = {}
     if not args.no_exclude_sft_test:
-        rows, exclusion = exclude_sft_test(rows)
+        rows, exclusion = exclude_sft_test(rows, args.sft_test)
     print(f"[data] 来源 {len(sources)} 个 → status=ok 去重 {len(rows)} 行；store 映射 {len(smap)} 条",
           flush=True)
 

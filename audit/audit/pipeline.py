@@ -26,6 +26,12 @@ from .vlm import VLMClient
 
 log = get_logger(__name__)
 
+# 预筛头类别名（heads.npz 键 / train_prescreen_head 的 --category）→ 规则名。
+# 两套命名只在纵深一类不同（depth_insufficient vs depth），覆盖守卫必须先归一再比对，
+# 否则启用纵深类时永远判“覆盖不足”而强制直通，预筛形同虚设（round5 四类评测实测 274/274 直通）。
+PSEUDO_TO_RULE = {"scene_error": "scene_error", "depth_insufficient": "depth",
+                 "empty_bottle": "empty_bottle", "screen": "screen"}
+
 
 class Pipeline:
     def __init__(self, cfg: Optional[Config] = None, use_vlm: bool = True, use_detector: bool = True):
@@ -98,7 +104,7 @@ class Pipeline:
         else:
             required = {r for r in fusion.VLM_DEPENDENT_RULES
                         if fusion.RULE_TO_LABEL.get(r) in set(enabled)}
-        covered = set(self.prescreen.categories)
+        covered = {PSEUDO_TO_RULE.get(c, c) for c in self.prescreen.categories}
         coverage_ok = required <= covered
         filtered = raw_filtered and coverage_ok
         if raw_filtered and not coverage_ok:

@@ -1,0 +1,108 @@
+{
+  "total": 274,
+  "judged": 274,
+  "abstain": 0,
+  "no_truth": 0,
+  "abstain_rate": 0.0,
+  "coverage": 1.0,
+  "confusion": {
+    "tp": 36,
+    "fp": 2,
+    "fn": 7,
+    "tn": 229
+  },
+  "accuracy": 0.9672,
+  "scene_error_pos": {
+    "precision": 0.9474,
+    "recall": 0.8372,
+    "f1": 0.8889
+  },
+  "normal_neg": {
+    "precision": 0.9703,
+    "recall": 0.9913,
+    "f1": 0.9807
+  },
+  "macro_f1": 0.9348,
+  "status_dist": {
+    "ok": 206,
+    "prescreen_filtered": 68
+  },
+  "pred_scene_dist": {
+    "snack_shelf": 12,
+    "drink_shelf": 66,
+    "drink_freezer": 100,
+    "other_shelf": 7,
+    "table": 5,
+    "counter": 13,
+    "case_display": 2,
+    "other": 1
+  },
+  "tag": "e2e_after",
+  "per_class": {
+    "scene": {
+      "tp": 36,
+      "fp": 2,
+      "fn": 7,
+      "tn": 229,
+      "abstain": 0,
+      "no_truth": 0,
+      "precision": 0.9474,
+      "recall": 0.8372,
+      "f1": 0.8889
+    },
+    "depth": {
+      "tp": 125,
+      "fp": 12,
+      "fn": 11,
+      "tn": 68,
+      "abstain": 5,
+      "no_truth": 53,
+      "precision": 0.9124,
+      "recall": 0.9191,
+      "f1": 0.9158
+    },
+    "empty": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 38,
+      "abstain": 193,
+      "no_truth": 43,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "screen": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 274,
+      "abstain": 0,
+      "no_truth": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "arm": "级联后臂：预筛头已训(20261216_all4_C0.01_dinov2)+VLM 20261216_round6_scene_empty_depth_screen_gpt_qwen35 merged，compensations=[]",
+  "heads": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261216_all4_C0.01_dinov2/heads.npz",
+  "prescreen_threshold": 0.3,
+  "image_max_side": 1024,
+  "temperature": 0.0,
+  "latency_s": {
+    "mean": 3.962,
+    "p50": 5.11,
+    "p95": 5.635,
+    "total_s": 1085.7
+  },
+  "route_dist": {
+    "auto": 272,
+    "human": 2
+  },
+  "degraded_dist": {
+    "detect:disabled": 274,
+    "vlm:prescreen_filtered": 68
+  },
+  "evaluated_at": "2026-12-17 11:32:03",
+  "prompt_version": "vlm_v3_full"
+}

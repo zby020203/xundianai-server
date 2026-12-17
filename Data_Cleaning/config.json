@@ -67,7 +67,7 @@
         "negative": 1800
       }
     },
-    "prompt_version": "wash_v3",
+    "prompt_version": "wash_v4",
     "output_csv": "wash_pseudo.csv",
     "output_jsonl": "wash_pseudo_raw.jsonl"
   }

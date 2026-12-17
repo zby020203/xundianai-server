@@ -86,45 +86,64 @@
   },
   "step5_wash": {
     "stats": {
-      "ok": 1
+      "skipped": 3029,
+      "ok": 42
     },
     "label_dist": {
       "scene": {
-        "neg": 1
+        "neg": 25,
+        "pos": 17
       },
       "depth": {
-        "pos": 1
+        "pos": 25,
+        "neg": 4,
+        "unknown": 13
       },
       "empty": {
-        "neg": 1
+        "neg": 42
       },
       "screen": {
-        "neg": 1
+        "neg": 42
       }
     },
-    "retried_failed": 0,
-    "stale_rows_pruned": 0,
+    "retried_failed": 42,
+    "stale_rows_pruned": 42,
     "model": "gpt-6.3-astra",
-    "prompt_version": "wash_v3",
-    "mode": "random",
-    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_smoke_high.csv",
-    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261214_143159_gpt-6.3-astra_random_smoke_high"
+    "prompt_version": "wash_v4",
+    "mode": "ids",
+    "csv": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/wash_pseudo_gpt_rep.csv",
+    "run_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/runs/20261215_091750_gpt-6.3-astra_ids_gpt_rep"
   },
   "step6_sft": {
     "categories": [
-      "scene"
+      "depth",
+      "empty",
+      "scene",
+      "screen"
     ],
-    "samples": 7553,
-    "train_samples": 2602,
-    "test_samples": 290,
+    "samples": 2917,
+    "train_samples": 2643,
+    "test_samples": 274,
     "per_class": {
+      "depth": {
+        "neg": 799,
+        "pos": 1560
+      },
+      "empty": {
+        "pos": 165,
+        "neg": 660
+      },
       "scene": {
-        "pos": 2064,
-        "neg": 5489
+        "neg": 2333,
+        "pos": 536
+      },
+      "screen": {
+        "neg": 192,
+        "pos": 48
       }
     },
     "prompt_version": "vlm_v3_full",
-    "dataset": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft/sft_sharegpt.json",
-    "out_dir": "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft"
+    "dataset": "outputs/sft_gpt_v2/sft_sharegpt.json",
+    "out_dir": "outputs/sft_gpt_v2"
   }
 }

@@ -1,0 +1,165 @@
+{
+  "trained_at": "2026-12-16 17:47:01",
+  "command": [
+    "train_prescreen_head.py",
+    "--csv",
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft_gpt_v2/head_train.csv",
+    "--category",
+    "scene_error",
+    "depth_insufficient",
+    "empty_bottle",
+    "screen",
+    "--sft-test",
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft_gpt_v2/sft_test.json",
+    "--val-ratio",
+    "0.1",
+    "--C",
+    "0.01",
+    "--features",
+    "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261215_all4_dinov2/features.npz",
+    "--out",
+    "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261216_all4_C0.01_dinov2"
+  ],
+  "sources": [
+    "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft_gpt_v2/head_train.csv"
+  ],
+  "categories": [
+    "scene_error",
+    "depth_insufficient",
+    "empty_bottle",
+    "screen"
+  ],
+  "head_path": "/home/yqsl/桌面/zby/xundian-ai/finetune_runs/20261216_all4_C0.01_dinov2/heads.npz",
+  "backbone": {
+    "model_path": "/home/yqsl/桌面/zby/xundian-ai/dinov2-base",
+    "resolution": 224,
+    "device": "cpu",
+    "dim": 768
+  },
+  "split": {
+    "val_ratio": 0.1,
+    "seed": 42,
+    "group_by": "store_id"
+  },
+  "threshold": 0.5,
+  "C": 0.01,
+  "sft_test_exclusion": {
+    "test_size": 274,
+    "excluded_md5": 0,
+    "excluded_dhash": 0,
+    "excluded_total": 0,
+    "near_dup_hamming": 6,
+    "sft_test": [
+      "/home/yqsl/桌面/zby/xundian-ai/Data_Cleaning/outputs/sft_gpt_v2/sft_test.json"
+    ]
+  },
+  "sklearn_version": "1.9.1",
+  "results": {
+    "scene_error": {
+      "n_train": 2332,
+      "n_val": 263,
+      "n_pos": 493,
+      "n_neg": 2102,
+      "n_stores_train": 2177,
+      "n_stores_val": 242,
+      "val_pos": 32,
+      "val_neg": 231,
+      "accuracy": 0.924,
+      "precision": 0.6304,
+      "recall": 0.9062,
+      "f1": 0.7436,
+      "confusion": [
+        [
+          214,
+          17
+        ],
+        [
+          3,
+          29
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "depth_insufficient": {
+      "n_train": 1935,
+      "n_val": 205,
+      "n_pos": 1422,
+      "n_neg": 718,
+      "n_stores_train": 1803,
+      "n_stores_val": 200,
+      "val_pos": 137,
+      "val_neg": 68,
+      "accuracy": 0.8683,
+      "precision": 0.9365,
+      "recall": 0.8613,
+      "f1": 0.8973,
+      "confusion": [
+        [
+          60,
+          8
+        ],
+        [
+          19,
+          118
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "empty_bottle": {
+      "n_train": 673,
+      "n_val": 72,
+      "n_pos": 151,
+      "n_neg": 594,
+      "n_stores_train": 652,
+      "n_stores_val": 72,
+      "val_pos": 15,
+      "val_neg": 57,
+      "accuracy": 0.9306,
+      "precision": 0.8571,
+      "recall": 0.8,
+      "f1": 0.8276,
+      "confusion": [
+        [
+          55,
+          2
+        ],
+        [
+          3,
+          12
+        ]
+      ],
+      "threshold": 0.5
+    },
+    "screen": {
+      "n_train": 2381,
+      "n_val": 262,
+      "n_pos": 48,
+      "n_neg": 2595,
+      "n_stores_train": 2213,
+      "n_stores_val": 246,
+      "val_pos": 6,
+      "val_neg": 256,
+      "accuracy": 0.9924,
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "confusion": [
+        [
+          256,
+          0
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "threshold": 0.5
+    }
+  },
+  "heads_in_file": [
+    "depth_insufficient_weight",
+    "empty_bottle_weight",
+    "scene_error_weight",
+    "screen_weight"
+  ]
+}

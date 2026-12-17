@@ -1,0 +1,97 @@
+{
+  "total": 274,
+  "judged": 274,
+  "abstain": 0,
+  "no_truth": 0,
+  "abstain_rate": 0.0,
+  "coverage": 1.0,
+  "confusion": {
+    "tp": 35,
+    "fp": 2,
+    "fn": 8,
+    "tn": 229
+  },
+  "accuracy": 0.9635,
+  "scene_error_pos": {
+    "precision": 0.9459,
+    "recall": 0.814,
+    "f1": 0.875
+  },
+  "normal_neg": {
+    "precision": 0.9662,
+    "recall": 0.9913,
+    "f1": 0.9786
+  },
+  "macro_f1": 0.9268,
+  "status_dist": {
+    "ok": 274
+  },
+  "pred_scene_dist": {
+    "snack_shelf": 10,
+    "drink_shelf": 78,
+    "other_shelf": 9,
+    "drink_freezer": 150,
+    "table": 6,
+    "counter": 11,
+    "case_display": 9,
+    "other": 1
+  },
+  "tag": "vlm_ft",
+  "arm": "VLM 单模型（compensations=[]，4bit serving）",
+  "per_class": {
+    "scene": {
+      "tp": 35,
+      "fp": 2,
+      "fn": 8,
+      "tn": 229,
+      "abstain": 0,
+      "no_truth": 0,
+      "precision": 0.9459,
+      "recall": 0.814,
+      "f1": 0.875
+    },
+    "depth": {
+      "tp": 131,
+      "fp": 16,
+      "fn": 5,
+      "tn": 63,
+      "abstain": 10,
+      "no_truth": 49,
+      "precision": 0.8912,
+      "recall": 0.9632,
+      "f1": 0.9258
+    },
+    "empty": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "abstain": 273,
+      "no_truth": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "screen": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 274,
+      "abstain": 0,
+      "no_truth": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "image_max_side": 1024,
+  "temperature": 0.0,
+  "latency_s": {
+    "mean": 5.457,
+    "p50": 5.45,
+    "p95": 5.922,
+    "total_s": 1495.3
+  },
+  "evaluated_at": "2026-12-16 14:56:07",
+  "prompt_version": "vlm_v3_full"
+}

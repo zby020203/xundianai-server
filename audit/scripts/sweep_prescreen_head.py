@@ -80,6 +80,8 @@ def sweep_main() -> int:
     ap.add_argument("--model-path", default=None)
     ap.add_argument("--resolution", type=int, default=None)
     ap.add_argument("--device", default=None)
+    ap.add_argument("--sft-test", action="append", default=None,
+                    help="锁定测试集 sft_test.json（可多次，缺省 outputs/sft/sft_test.json）；与训头脚本同口径按内容组排除，防 val 混入测试图")
     args = ap.parse_args()
 
     cs = []
@@ -94,6 +96,8 @@ def sweep_main() -> int:
     sources = args.csv or [str(T.common.OUTPUTS / "wash_pseudo.csv")]
     rows = T.load_rows(sources)
     smap = T.store_map()
+    # 与训头脚本同口径：B 头不得见过锁定测试集（内容组级），否则 val 指标偏乐观。
+    rows, exclusion = T.exclude_sft_test(rows, args.sft_test)
     print(f"[data] 来源 {len(sources)} 个 → status=ok 去重 {len(rows)} 行；store 映射 {len(smap)} 条",
           flush=True)
 
@@ -163,6 +167,7 @@ def sweep_main() -> int:
         "features_cache": str(Path(cache).resolve()),
         "split": {"val_ratio": args.val_ratio, "seed": args.seed, "group_by": "store_id"},
         "threshold": args.threshold,
+        "sft_test_exclusion": exclusion,
         "results_by_C": per_c,
         "best_by_f1": best,
         "note": "指标基于伪标签 val，仅供选型监控；上线闸门须人工签认评估集。"
