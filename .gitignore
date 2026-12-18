@@ -144,6 +144,16 @@ finetune_runs/**/lora_aborted_*/
 # 本地手工测试用的样图与批量预测输出
 /test/
 
+# ===== 测试批次：数仓导出的照片 id 清单 + 销客批量下载的原图 =====
+# 每个批次一个 text_<地区>_<月份>/ 目录，结构固定，按结构兜规则，新批次不用回来补：
+#   *.xlsx       数仓导出的照片 id 清单（含门店/人员信息，属输入数据，可重新导出）
+#   photo/       批量下载的原图（单批 2~3 万张、10GB 级）+ manifest.csv（含拜访人姓名）+ failed.csv，
+#                均可由 download_photos.py 重新下载生成
+#   *.log        已被上面的全局 *.log 盖住
+#   *.py         取图链路脚本，保持跟踪（凭证须走 .env，见下）
+text_*/photo/
+text_*/*.xlsx
+
 # 服务运行时 PID 文件：start_server.sh 每次重启都改写，进库只会制造假 diff。
 # ⚠ serving/server.pid 在本条规则之前已被跟踪，.gitignore 对其无效，
 #   需补一次 git rm --cached serving/server.pid 才能真正移出（文件保留在磁盘）。
