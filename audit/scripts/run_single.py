@@ -63,6 +63,8 @@ def main() -> int:
         print(f"结论      : {v.get('label_main')}   置信度 {v.get('confidence')}   路由 {v.get('route')}")
         print(f"多标签    : {', '.join(v.get('label_all') or []) or '-'}")
         print(f"理由      : {v.get('reason')}")
+        b = res.get("business", {})
+        print(f"稽查      : {b.get('decision', '-')}  {b.get('reason', '')}")
         q = res.get("stages", {}).get("quality", {})
         d = res.get("stages", {}).get("detect", {})
         print(f"质量      : {q.get('width')}x{q.get('height')} blur={q.get('blur')} "

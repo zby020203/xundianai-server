@@ -4,6 +4,9 @@
 与 eval_compare.py 同一套链路接线和 VLM 客户端口径（复用其 make_pipeline），
 区别只在于输入是没有真值的新图片，因此只输出判断，不算指标。
 
+全量 CSV 保留视觉字段及独立稽查结果，另写 <文件名>_suspected.csv 供人工核查。
+“路由”仅描述原视觉链路，不得作为业务处罚依据。人工判定留空，复核后可运行 eval_business.py。
+
 两种口径（同一张 CSV 里并列，便于对照）：
 - after（微调后）：四类预筛头 + 微调 VLM（merged）+ 补偿关闭 —— 候选上线口径
 - before（微调前）：预筛头未训全放行 + 原始基座 VLM + 现网补偿 —— 现网口径
@@ -32,6 +35,9 @@ COLUMNS = [
     "是否被预筛拦下", "预筛分数_场景错误", "预筛分数_纵深不足", "预筛分数_空瓶", "预筛分数_拍屏",
     "VLM场景", "VLM纵深", "VLM空瓶数量", "VLM是否拍屏", "VLM判断依据",
     "降级环节", "单图耗时_秒",
+    "首轮状态", "场景异常", "场景为other", "进入他牌复核", "他牌复核状态",
+    "有其他品牌饮料", "他牌饮料类型", "他牌饮料位置", "他牌判断依据", "他牌复核耗时_秒",
+    "稽查结论", "是否进入稽查名单", "稽查依据", "规则版本", "专项问卷版本", "人工判定",
     "微调前_链路结论", "微调前_命中的全部问题", "微调前_置信度", "微调前_VLM判断依据",
 ]
 
@@ -47,11 +53,17 @@ def _fmt_scores(scores: dict, short: str) -> str:
 
 
 def _one(pipe, path: Path) -> dict:
-    res = pipe.run(str(path))
+    try:
+        res = pipe.run(str(path))
+    except Exception as exc:
+        print(f"[error] {path.name}: {exc}", file=sys.stderr)
+        res = {"status": "error", "error": str(exc)}
     row = {c: "" for c in COLUMNS}
     row["文件名"] = path.name
     if res.get("status") != "ok":
-        row["链路结论"] = "处理失败"
+        row.update({"链路结论": "处理失败", "路由": "human", "首轮状态": "error",
+                    "稽查结论": "处理失败", "是否进入稽查名单": "否",
+                    "稽查依据": res.get("error", "")})
         row["VLM判断依据"] = res.get("error", "")
         return row
     st, v = res.get("stages", {}), res.get("verdict", {})
@@ -85,13 +97,50 @@ def _one(pipe, path: Path) -> dict:
             "VLM空瓶数量": cnt if isinstance(cnt, int) and cnt >= 0 else "无法判断",
             "VLM是否拍屏": "是" if vl.get("is_screen") else "否",
         })
+    biz = res.get("business", {})
+    bev = st.get("beverage", {})
+    decision = biz.get("decision", "disabled")
+    known = (vl.get("status") == "ok" and vl.get("scene_known")
+             and not vl.get("is_screen") and vl.get("scene") != "screen")
+    if known:
+        row["场景异常"] = "是" if vl.get("scene_error") else "否"
+        row["场景为other"] = "是" if vl.get("scene") == "other" else "否"
+    row.update({
+        "首轮状态": vl.get("status", ""),
+        "进入他牌复核": "是" if biz.get("candidate") else "否",
+        "他牌复核状态": bev.get("status", "skipped"),
+        "有其他品牌饮料": {"yes": "是", "no": "否", "unknown": "无法判断"}.get(
+            bev.get("other_beverage_present"), "无法判断" if biz.get("candidate") else ""),
+        "他牌饮料类型": bev.get("other_beverage_type", ""),
+        "他牌饮料位置": bev.get("other_beverage_position", ""),
+        "他牌判断依据": bev.get("error") or bev.get("evidence", ""),
+        "他牌复核耗时_秒": res.get("timings", {}).get("beverage", ""),
+        "稽查结论": {"suspected": "疑似摆拍", "review": "待人工复核", "failed": "处理失败",
+                     "filtered": "预筛拦下", "excluded": "不入名单", "disabled": "未启用"}[decision],
+        "是否进入稽查名单": "是" if biz.get("suspected") else "否",
+        "稽查依据": biz.get("reason", ""),
+        "规则版本": biz.get("version", ""),
+        "专项问卷版本": bev.get("prompt_version", ""),
+    })
     return row
+
+
+def write_results(rows, out, suspected_out):
+    suspects = [row for row in rows if row["是否进入稽查名单"] == "是"]
+    for dest, selected in ((out, rows), (suspected_out, suspects)):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNS)
+            w.writeheader()
+            w.writerows(selected)
+        print(f"[done] {len(selected)} 张 → {dest}", flush=True)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="文件夹批量端到端预测 → CSV")
     ap.add_argument("--image-dir", required=True)
     ap.add_argument("--out", default=None, help="缺省 <image-dir>/predictions.csv")
+    ap.add_argument("--suspected-out", type=Path, help="稽查名单，缺省 <out文件名>_suspected.csv")
     ap.add_argument("--merged", default=None, help="微调后 merged 目录；缺省沿用 eval_compare 默认")
     ap.add_argument("--heads", default=None, help="四类预筛头 heads.npz；缺省沿用 eval_compare 默认")
     ap.add_argument("--skip-before", action="store_true", help="不跑微调前口径（不切换 VLM 服务）")
@@ -111,6 +160,13 @@ def main() -> int:
         return 2
     out = Path(args.out) if args.out else img_dir / "predictions.csv"
 
+    suspected_out = args.suspected_out or out.with_name(out.stem + "_suspected.csv")
+    if out.resolve() == suspected_out.resolve() or (
+            out.exists() and suspected_out.exists() and out.samefile(suspected_out)):
+        ap.error("全量结果和稽查名单不能使用同一个文件")
+    if any(dest.resolve() in images for dest in (out, suspected_out)):
+        ap.error("输出路径不能覆盖输入照片")
+
     if args.merged:
         E.MERGED = Path(args.merged)
     if args.heads:
@@ -120,7 +176,7 @@ def main() -> int:
     # ---- 微调后口径 ----
     if not args.skip_before:
         E.start_serving(E.MERGED)        # 保证服务加载的是微调模型
-    pipe = E.make_pipeline("after", cats)
+    pipe = E.make_pipeline("after", cats, business=True)
     rows = []
     t0 = time.time()
     for i, p in enumerate(images, 1):
@@ -145,11 +201,7 @@ def main() -> int:
         finally:
             E.start_serving(E.MERGED)
 
-    with open(out, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS)
-        w.writeheader()
-        w.writerows(rows)
-    print(f"[done] {len(rows)} 张 → {out}", flush=True)
+    write_results(rows, out, suspected_out)
     return 0
 
 

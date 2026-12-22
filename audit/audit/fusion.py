@@ -70,7 +70,7 @@ def fuse(hits: Dict[str, tuple], vlm_ok: bool, cfg: Dict[str, object],
         if not_eval:
             reason += f"（本期仅评估启用类别；{'、'.join(not_eval)} 为 not_evaluated）"
         return {
-            "label_main": "正常陈列",
+            "label_main": "正常陈列" if vlm_ok else "处理失败",
             "label_all": [],
             "confidence": 0.5 if vlm_ok else 0.3,
             "route": "human" if not vlm_ok else "auto",

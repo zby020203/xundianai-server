@@ -15,7 +15,8 @@ from typing import Dict, Optional
 
 import numpy as np
 
-from . import fusion, imageops, rules
+from . import business_rules, fusion, imageops, rules
+from .beverage_check import BeverageClient
 from .config import Config
 from .detect import Detector
 from .embed import Embedder
@@ -42,6 +43,10 @@ class Pipeline:
         self.detector = Detector(self.cfg.get("detector", {}), self.cfg.abspath("paths.model_root"))
         self.prescreen = Prescreen(self.cfg.get("prescreen", {}))
         self.vlm = VLMClient(self.cfg.get("vlm", {}))
+        self.business_enabled = self.cfg.get("business.enabled", False)
+        if self.business_enabled and use_vlm:
+            self.beverage = BeverageClient(self.cfg.get("vlm", {}),
+                                            self.cfg.get("business.beverage_vlm", {}))
         self.embedder = Embedder(self.cfg.get("embedder", {}))
         self.index = Index.load(self.cfg.abspath("paths.index_path"))
         log.info("初始化：预筛=%s | VLM=%s%s | 检测=%s | 索引=%d 条%s",
@@ -104,6 +109,8 @@ class Pipeline:
         else:
             required = {r for r in fusion.VLM_DEPENDENT_RULES
                         if fusion.RULE_TO_LABEL.get(r) in set(enabled)}
+        if self.business_enabled:
+            required.add("scene_error")  # 所有稽查候选都必须先满足场景异常
         covered = {PSEUDO_TO_RULE.get(c, c) for c in self.prescreen.categories}
         coverage_ok = required <= covered
         filtered = raw_filtered and coverage_ok
@@ -210,6 +217,23 @@ class Pipeline:
         vlm_ok = str(vlm_out.get("status")) == "ok" or filtered
         verdict = fusion.fuse(hits, vlm_ok, self.cfg.get("fusion", {}),
                               self.cfg.get("enabled_categories", None))
+        business = {"decision": "disabled", "suspected": False}
+        beverage = {"status": "skipped"}
+        if self.business_enabled:
+            # 使用未按展示类别裁剪的规则证据，不能用主标签代替场景和纵深。
+            business = business_rules.decide(vlm_out, hits)
+            if business["candidate"]:
+                t = time.time()
+                try:
+                    beverage = self.beverage.judge(im)
+                except Exception as exc:
+                    log.exception("[beverage] 专项复核异常")
+                    beverage = {"status": "error", "error": str(exc)}
+                timings["beverage"] = round(time.time() - t, 3)
+                beverage["prompt_version"] = self.beverage.prompt_version
+                business = business_rules.decide(vlm_out, hits, beverage)
+            log.info("[business] %s | %s", business["decision"], business["reason"])
+        stages["beverage"] = beverage
         timings["total"] = round(time.time() - t0, 3)
         log.info("[fusion] %s | 多标签=%s | conf=%s | route=%s | total=%.1fs",
                  verdict["label_main"], ",".join(verdict["label_all"]) or "-",
@@ -217,6 +241,8 @@ class Pipeline:
 
         # ---- 降级声明：任何没真正跑的环节都必须写在这里 ----
         degraded = []
+        if business.get("candidate") and beverage.get("status") != "ok":
+            degraded.append(f"beverage:{beverage.get('status')}")
         ps_status = prescreen_out.get("status")
         if ps_status != "ok":
             degraded.append(prescreen_out.get("degraded") or f"prescreen:{ps_status}")
@@ -256,6 +282,7 @@ class Pipeline:
             "store_id": store_id,
             "visit_id": visit_id,
             "verdict": verdict,
+            "business": business,
             "degraded": degraded,
             "stages": stages,
             "timings": timings,

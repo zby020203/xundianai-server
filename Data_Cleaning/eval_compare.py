@@ -350,8 +350,10 @@ def run_vlm_phase(tag: str, items: list, out_dir: Path, fresh: bool):
 
 # ---------------------------------------------------------------- 端到端相位
 
-def make_pipeline(arm: str, cats: list | None = None) -> Pipeline:
+def make_pipeline(arm: str, cats: list | None = None, *, business: bool = False) -> Pipeline:
     cfg = Config.load()
+    if not business or arm != "after":
+        cfg.raw.setdefault("business", {})["enabled"] = False  # 历史视觉对比不加第二轮
     if arm == "before":
         cfg.raw["prescreen"]["head_path"] = ""           # 未训头：全放行
         # compensations 保持 config.json 现网生产值

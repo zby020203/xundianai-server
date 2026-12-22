@@ -225,13 +225,12 @@ class VLMClient:
                 # buffer 大小），框架层只留 "500 Server Error" 会让人在参数层反复误试。
                 log.error("[vlm] HTTP %s 响应体：%s", r.status_code, r.text[:400])
             r.raise_for_status()
-            data = r.json()
+            got = self._extract(r.json())
         except Exception as e:
             self.status = "error"
             log.error("[vlm] 调用失败（%.1fs）：%s", time.time() - t, e)
             return {"status": "error", "error": str(e)}
         took = time.time() - t
-        got = self._extract(data)
         text, thinking = got["text"], got["thinking"]
         log.info("[vlm] %.1fs finish_reason=%s completion_tokens=%s prompt_tokens=%s "
                  "content_len=%d thinking_len=%d",
@@ -250,12 +249,16 @@ class VLMClient:
             return {"status": "empty_response",
                     "error": "模型输出为空（思考耗尽 token 预算），本图转人工",
                     "raw": ""}
+        if got["finish_reason"] not in (None, "", "stop", "eos", "eos_token"):
+            self.status = "incomplete"
+            return {"status": self.status, "raw": text[:300],
+                    "error": f"模型输出未正常结束（{got['finish_reason']}）"}
         parsed = self._normalize(self._parse(text), self.compensations)
         if parsed.get("parse_error"):
             self.status = "parse_error"
             parsed["status"] = "parse_error"
-            parsed["error"] = "模型输出无法解析为 JSON，本图转人工"
-            log.error("[vlm] 输出无法解析为 JSON（%.1fs），本图转人工 | raw head: %r", took, text[:200])
+            parsed["error"] = "模型输出与问卷格式不符，本图转人工"
+            log.error("[vlm] 输出与问卷格式不符（%.1fs），本图转人工 | raw head: %r", took, text[:200])
         else:
             self.status = "ok"
             parsed["status"] = "ok"
