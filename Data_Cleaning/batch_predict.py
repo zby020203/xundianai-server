@@ -10,7 +10,9 @@
 两种口径（同一张 CSV 里并列，便于对照）：
 - after（微调后）：四类预筛头 + 微调 VLM（merged）+ 补偿关闭 —— 候选上线口径
 - before（微调前）：预筛头未训全放行 + 原始基座 VLM + 现网补偿 —— 现网口径
-两种口径各需 VLM 服务加载对应模型，脚本会自动切换 serving，跑完恢复微调模型常驻。
+默认复用当前服务，仅预测 after；显式 --compare-before 才切换基座并运行额外的对比实验。
+business.mode=unified 时，候选图的“他牌复核”读取同一回答，耗时列为 0，已计入单图耗时。
+“有其他品牌饮料”含外观充分支持的疑似其他饮料。切回 dual 可复现 V1 双问卷。
 
 用法：
     python batch_predict.py --image-dir ../test --out ../test/predictions.csv
@@ -141,9 +143,11 @@ def main() -> int:
     ap.add_argument("--image-dir", required=True)
     ap.add_argument("--out", default=None, help="缺省 <image-dir>/predictions.csv")
     ap.add_argument("--suspected-out", type=Path, help="稽查名单，缺省 <out文件名>_suspected.csv")
-    ap.add_argument("--merged", default=None, help="微调后 merged 目录；缺省沿用 eval_compare 默认")
+    ap.add_argument("--merged", default=None, help="指定并启动微调模型；--skip-before 时只复用当前服务")
     ap.add_argument("--heads", default=None, help="四类预筛头 heads.npz；缺省沿用 eval_compare 默认")
-    ap.add_argument("--skip-before", action="store_true", help="不跑微调前口径（不切换 VLM 服务）")
+    comparison = ap.add_mutually_exclusive_group()
+    comparison.add_argument("--skip-before", action="store_true", help="仅用当前服务，不启动或切换模型")
+    comparison.add_argument("--compare-before", action="store_true", help="额外切换到基座模型对比，再恢复微调服务")
     ap.add_argument("--log-level", default="warning")
     args = ap.parse_args()
 
@@ -174,7 +178,7 @@ def main() -> int:
     cats = E.head_categories(E.HEADS)
 
     # ---- 微调后口径 ----
-    if not args.skip_before:
+    if args.compare_before or (args.merged and not args.skip_before):
         E.start_serving(E.MERGED)        # 保证服务加载的是微调模型
     pipe = E.make_pipeline("after", cats, business=True)
     rows = []
@@ -185,7 +189,7 @@ def main() -> int:
     print(f"[after] 完成，{time.time() - t0:.0f}s", flush=True)
 
     # ---- 微调前口径（切基座，跑完切回微调模型常驻）----
-    if not args.skip_before:
+    if args.compare_before:
         try:
             E.start_serving(None)
             pipe_b = E.make_pipeline("before", cats)

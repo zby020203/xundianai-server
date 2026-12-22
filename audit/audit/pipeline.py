@@ -16,7 +16,7 @@ from typing import Dict, Optional
 import numpy as np
 
 from . import business_rules, fusion, imageops, rules
-from .beverage_check import BeverageClient
+from .beverage_check import BeverageClient, UnifiedVLMClient
 from .config import Config
 from .detect import Detector
 from .embed import Embedder
@@ -42,11 +42,15 @@ class Pipeline:
         self.detector_enabled = use_detector and bool(self.cfg.get("detector.enabled", True))
         self.detector = Detector(self.cfg.get("detector", {}), self.cfg.abspath("paths.model_root"))
         self.prescreen = Prescreen(self.cfg.get("prescreen", {}))
-        self.vlm = VLMClient(self.cfg.get("vlm", {}))
         self.business_enabled = self.cfg.get("business.enabled", False)
-        if self.business_enabled and use_vlm:
-            self.beverage = BeverageClient(self.cfg.get("vlm", {}),
-                                            self.cfg.get("business.beverage_vlm", {}))
+        mode = self.cfg.get("business.mode", "dual")  # 旧配置保持原流程
+        if self.business_enabled and mode not in ("unified", "dual"):
+            raise ValueError("business.mode 仅支持 unified 或 dual")
+        self.unified = self.business_enabled and mode == "unified"
+        vlm_cfg = self.cfg.get("vlm", {})
+        self.vlm = UnifiedVLMClient(vlm_cfg) if self.unified else VLMClient(vlm_cfg)
+        if self.business_enabled and use_vlm and not self.unified:
+            self.beverage = BeverageClient(vlm_cfg, self.cfg.get("business.beverage_vlm", {}))
         self.embedder = Embedder(self.cfg.get("embedder", {}))
         self.index = Index.load(self.cfg.abspath("paths.index_path"))
         log.info("初始化：预筛=%s | VLM=%s%s | 检测=%s | 索引=%d 条%s",
@@ -221,8 +225,17 @@ class Pipeline:
         beverage = {"status": "skipped"}
         if self.business_enabled:
             # 使用未按展示类别裁剪的规则证据，不能用主标签代替场景和纵深。
-            business = business_rules.decide(vlm_out, hits)
-            if business["candidate"]:
+            if self.unified and vlm_out.get("status") == "ok":
+                # 首轮已包含所有观察，耗时全部计入 vlm；独立复核没有新增推理开销。
+                timings["beverage"] = 0.0
+                beverage = self.vlm.beverage_result(vlm_out)
+                beverage["prompt_version"] = self.vlm.prompt_version
+            business = business_rules.decide(vlm_out, hits, beverage if self.unified else None,
+                                             unified=self.unified)
+            if self.unified and not business["candidate"]:
+                # 与 V1 一致，名单候选以外的图片不计入他牌复核统计。
+                beverage = {"status": "skipped", "prompt_version": beverage.get("prompt_version", "")}
+            if not self.unified and business["candidate"]:
                 t = time.time()
                 try:
                     beverage = self.beverage.judge(im)
