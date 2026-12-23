@@ -350,8 +350,12 @@ def run_vlm_phase(tag: str, items: list, out_dir: Path, fresh: bool):
 
 # ---------------------------------------------------------------- 端到端相位
 
-def make_pipeline(arm: str, cats: list | None = None, *, business: bool = False) -> Pipeline:
+def make_pipeline(arm: str, cats: list | None = None, *, business: bool = False, round7: bool = False) -> Pipeline:
     cfg = Config.load()
+    if round7:
+        if not business or arm != "after":
+            raise ValueError("Round 7 仅用于新版稽查，请使用 eval_round7.py 做锁定集评估")
+        cfg.raw.setdefault("business", {}).update(enabled=True, mode="round7")
     if not business or arm != "after":
         cfg.raw.setdefault("business", {})["enabled"] = False  # 历史视觉对比不加第二轮
     if arm == "before":

@@ -204,6 +204,8 @@ def main() -> int:
     if not test_path.is_file():
         log.error("[data] 测试集不存在：%s（先跑 step6_build_sft.py）", test_path)
         return 2
+    if test_path.parent.name == "sft_gpt_v5":
+        ap.error("Round 7 测试集请使用 eval_round7.py，避免误用旧问卷")
     items = load_test(test_path)
     if args.limit > 0:
         items = items[:args.limit]

@@ -54,7 +54,7 @@
   },
   "business": {
     "enabled": true,
-    "mode": "unified",
+    "mode": "dual",
     "beverage_vlm": {}
   },
   "fusion": {

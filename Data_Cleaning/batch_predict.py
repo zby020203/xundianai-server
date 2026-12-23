@@ -124,6 +124,8 @@ def _one(pipe, path: Path) -> dict:
         "规则版本": biz.get("version", ""),
         "专项问卷版本": bev.get("prompt_version", ""),
     })
+    if getattr(pipe, "round7", False):
+        row["VLM空瓶数量"] = row["预筛分数_空瓶"] = ""
     return row
 
 
@@ -148,6 +150,7 @@ def main() -> int:
     comparison = ap.add_mutually_exclusive_group()
     comparison.add_argument("--skip-before", action="store_true", help="仅用当前服务，不启动或切换模型")
     comparison.add_argument("--compare-before", action="store_true", help="额外切换到基座模型对比，再恢复微调服务")
+    ap.add_argument("--round7", action="store_true", help="使用 wash_v5 问卷，需已加载 Round 7 权重")
     ap.add_argument("--log-level", default="warning")
     args = ap.parse_args()
 
@@ -171,6 +174,8 @@ def main() -> int:
     if any(dest.resolve() in images for dest in (out, suspected_out)):
         ap.error("输出路径不能覆盖输入照片")
 
+    if args.round7 and args.compare_before:
+        ap.error("Round 7 不做旧版四类对比；请使用 eval_round7.py")
     if args.merged:
         E.MERGED = Path(args.merged)
     if args.heads:
@@ -180,7 +185,7 @@ def main() -> int:
     # ---- 微调后口径 ----
     if args.compare_before or (args.merged and not args.skip_before):
         E.start_serving(E.MERGED)        # 保证服务加载的是微调模型
-    pipe = E.make_pipeline("after", cats, business=True)
+    pipe = E.make_pipeline("after", cats, business=True, round7=args.round7)
     rows = []
     t0 = time.time()
     for i, p in enumerate(images, 1):

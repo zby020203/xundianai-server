@@ -1,55 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Data_Cleaning ⑥SFT 数据构建：伪标签 CSV → LLaMA-Factory sharegpt 多模态训练集。
-
-定位
-----
-- 接在 step5 之后，是模型 A（VLM）逐问题微调的数据生产线出口。
-- 消费 wash CSV（总账或 runs/<目录>/increment.csv），产出 sharegpt 格式 JSON，
-  可直接注册进 llama-factory/data/dataset_info.json（本脚本同时生成注册片段）。
-- 这是训练伪标签，不是评估真值；评估集仍须人工签认，严禁拿本输出自评（循环评估）。
-
-两条固化进代码的纪律（不靠人记得）
-----------------------------------
-1. 累积回放（防遗忘）：--categories 传的是**全部已交付类别**，不是本轮新类。
-   脚本每次都从所有来源 CSV 重建覆盖全部已交付类别的完整数据集；
-   输出目录已有 manifest.json 时，自动并入历史已交付类别与来源（--fresh 可重置）。
-   训练侧配套纪律：每轮从**原始基座**重新 QLoRA，不要在上一轮 merge 产物上续训。
-2. 问卷同源（防训练/推理不一致）：user 消息文本 import audit.vlm.PROMPT，
-   与识别链路是同一份 prompt_vlm.json（含 prompt_version）。问卷改版后重跑本脚本，
-   全部样本自动按新问卷重建，不存在新旧问卷混卷。manifest 记录问卷版本与 md5 供验收核对。
-3. 训练/测试切分（防测试集污染，v2 内容组级）：源数据存在同一照片复用挂多店
-   （同像素异名），按 image_id 切分会让孪生副本跨侧造成直接泄露（实测 74% test 受染）。
-   故切分前先聚内容组：md5 相同 ∪ dHash 汉明<=6 为一组，整组进 train 或 test；
-   组内 scene 标签冲突（同像素不同真值）整组剔除；每组仅留一个代表样本避免复用照片过度加权。
-   首次按代表样本的监督极性分层抽 --test-ratio，测试集代表 image_id 锁进 manifest；
-   此后重建按名单分流（新内容组只进训练）；旧版 v1 名单（无 content_grouped 标记）自动作废重抽。
-   评估用 eval_sft.py 跑 sft_test.json，严禁把 xundian_sft_test 注册进训练。
-
-监督信号口径（三态 → 问卷字段，绝不编造）
-----------------------------------------
-- 只监督已交付类别中三态为 pos/neg 的字段；unknown 与未交付类别一律填中性值
-  （scene/depth=unknown、is_screen=false），不当负例。
-- empty_bottle_count 不设哨兵：空瓶无监督的样本直接不写该字段（推理侧缺字段即按不可判处理）。
-  曾用 -1 表示未监督，但 round5 训练集 70% 样本答案为 -1，SFT 把哨兵学成了默认答案（273/274 张答 -1），空瓶功能整体失效。
-- depth：pseudo_depth pos→no（纵深不足）/ neg→yes；empty：pos→1（wash 无计数，
-  保守取"至少 1 支"）/ neg→0；screen：pos→true / neg→false。
-- scene：pos 取 wash 的非白名单枚举（缺失/矛盾时退 other）；neg 只采信白名单枚举，
-  枚举缺失或与标签矛盾时该样本 scene 不监督（填 unknown）。
-- around/behind/empty_obs：wash_v3 是标签直出、无逐字段观察，统一填 unknown，
-  不编造观察文本；reason 用 wash 的 evidence 原文（强模型真实观察依据）。
-- 样本入选条件：至少一个已交付类别拿到 pos/neg 监督；否则整行排除。
-- 业务「正常陈列」可用作空瓶负例（--empty-truth-neg）：正例=stratum empty_bottle，负例=stratum negative，
-  其余行该类无监督；此口径下 VLM 对空瓶的原判一律弃用（实测 VLM 对业务空瓶正例几乎全判否，不可信）。
-
-用法
-----
-    # 第一期：只交付场景错误（先空跑看统计）
-    python step6_build_sft.py --categories scene --csv outputs/runs/<目录>/increment.csv --dry-run
-    python step6_build_sft.py --categories scene --csv outputs/runs/<目录>/increment.csv
-    # 第二期：加纵深——manifest 自动并入旧类 scene，无需重复传（传了也只取并集）
-    python step6_build_sft.py --categories depth
-    # 产物：outputs/sft/sft_sharegpt.json（全量）+ sft_train.json + sft_test.json
-    #       + dataset_info_snippet.json + manifest.json（含测试集锁定名单）
+"""第 6 步默认走 build_v5，使用历史内容组算法、独立的 v5 数据源和 manifest。
+--legacy-v4 才启用下面的旧训练样本构建与历史类别回放逻辑。
 """
 from __future__ import annotations
 
@@ -421,7 +372,7 @@ def split_samples(samples: list, ids: list, strata: list,
     return train, test, meta
 
 
-def main() -> int:
+def legacy_main() -> int:
     ap = argparse.ArgumentParser(description="Data_Cleaning ⑥SFT 数据构建（累积回放 + 问卷同源）")
     ap.add_argument("--categories", nargs="+", choices=list(CATEGORIES), default=None,
                     help="全部已交付类别（不是本轮新类）；manifest 存在时自动并入历史类别")
@@ -639,6 +590,14 @@ def main() -> int:
         "dataset": str(ds_path), "out_dir": str(out_dir),
     })
     return 0
+
+
+def main() -> int:
+    if "--legacy-v4" in sys.argv:
+        sys.argv.remove("--legacy-v4")
+        return legacy_main()
+    import build_v5
+    return build_v5.main(_content_groups, NEAR_DUP_HAMMING)
 
 
 if __name__ == "__main__":

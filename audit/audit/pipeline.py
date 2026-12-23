@@ -24,6 +24,7 @@ from .logutil import get_logger
 from .prescreen import Prescreen
 from .retrieve import Index
 from .vlm import VLMClient
+from .round7 import Round7Client
 
 log = get_logger(__name__)
 
@@ -44,11 +45,13 @@ class Pipeline:
         self.prescreen = Prescreen(self.cfg.get("prescreen", {}))
         self.business_enabled = self.cfg.get("business.enabled", False)
         mode = self.cfg.get("business.mode", "dual")  # 旧配置保持原流程
-        if self.business_enabled and mode not in ("unified", "dual"):
-            raise ValueError("business.mode 仅支持 unified 或 dual")
-        self.unified = self.business_enabled and mode == "unified"
+        if self.business_enabled and mode not in ("unified", "dual", "round7"):
+            raise ValueError("business.mode 仅支持 unified、dual 或 round7")
+        self.round7 = self.business_enabled and mode == "round7"
+        self.unified = self.business_enabled and mode in ("unified", "round7")
         vlm_cfg = self.cfg.get("vlm", {})
-        self.vlm = UnifiedVLMClient(vlm_cfg) if self.unified else VLMClient(vlm_cfg)
+        client = Round7Client if self.round7 else UnifiedVLMClient if self.unified else VLMClient
+        self.vlm = client(vlm_cfg)
         if self.business_enabled and use_vlm and not self.unified:
             self.beverage = BeverageClient(vlm_cfg, self.cfg.get("business.beverage_vlm", {}))
         self.embedder = Embedder(self.cfg.get("embedder", {}))
@@ -107,7 +110,7 @@ class Pipeline:
         raw_filtered = prescreen_out.get("status") == "ok" and not prescreen_out.get("pass_through", True)
         # 覆盖守卫：B 只会筛它学过的类别。若本期启用的 VLM 依赖类里有 B 不会的，
         # 强制直通——宁可多跑 VLM，绝不把“没查”洗成“没问题”（逐类交付 rollout 期的安全保险）。
-        enabled = self.cfg.get("enabled_categories", None)
+        enabled = ["场景错误"] if self.round7 else self.cfg.get("enabled_categories", None)
         if enabled is None:
             required = set(fusion.VLM_DEPENDENT_RULES)
         else:
@@ -202,9 +205,11 @@ class Pipeline:
             "composite": rules.rule_composite(stages["quality"],
                                               float(self.cfg.get("quality.composite_corr_threshold",
                                                                  rules.COMPOSITE_CORR_THRESHOLD))),
-            "single_row": rules.rule_single_row(det),
+            **({} if self.round7 else {
+                "single_row": rules.rule_single_row(det),
+                "empty_bottle": rules.rule_empty_bottle(vlm_out, det),
+            }),
             "screen": rules.rule_screen(vlm_out),
-            "empty_bottle": rules.rule_empty_bottle(vlm_out, det),
             "scene_error": rules.rule_scene_error(vlm_out),
             "depth": rules.rule_depth(vlm_out, det),
             "reuse_other_store": rules.rule_reuse(
@@ -220,7 +225,7 @@ class Pipeline:
                 log.debug("[rule:%s] 未命中 | %s", name, ev)
         vlm_ok = str(vlm_out.get("status")) == "ok" or filtered
         verdict = fusion.fuse(hits, vlm_ok, self.cfg.get("fusion", {}),
-                              self.cfg.get("enabled_categories", None))
+                              enabled)
         business = {"decision": "disabled", "suspected": False}
         beverage = {"status": "skipped"}
         if self.business_enabled:
@@ -245,6 +250,8 @@ class Pipeline:
                 timings["beverage"] = round(time.time() - t, 3)
                 beverage["prompt_version"] = self.beverage.prompt_version
                 business = business_rules.decide(vlm_out, hits, beverage)
+            if self.round7:
+                business["version"] = "scene_audit_round7"
             log.info("[business] %s | %s", business["decision"], business["reason"])
         stages["beverage"] = beverage
         timings["total"] = round(time.time() - t0, 3)

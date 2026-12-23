@@ -1,44 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Data_Cleaning ⑤VLM 预标：云端强视觉模型（VL）对 canonical 图打五类伪标签。
-
-定位
-----
-- 接在 step1~4 之后，是数据生产线的预标环节：消费 worklist + canonical 图，产出
-  label_source=vlm_pseudo 的**训练伪标签**（喂模型 A 结构化字段 / 模型 B 每类二值头）。
-- 产物落 Data_Cleaning/outputs/，统计追加进 run_summary.json（common.bump_summary）。
-- 这是训练伪标签，不是评估真值；评估集仍须人工签认，严禁拿本脚本输出自评（循环评估）。
-
-口径同源（关键）
-----------------
-复用 audit 识别链路的纯函数口径，保证洗出的标签与识别判定一致：
-- vlm._b64 缩略图、VLMClient._parse 解析（标签直出，不再走 _normalize 补偿层）；
-- 场景白名单交叉核对复用 vlm.SCENE_WHITELIST（已知枚举集本地镜像），与识别口径同源。
-audit 包 __init__ 轻量（无 torch），vlm/rules 仅依赖 requests/PIL/numpy，正常 import 即可。
-洗数据 PROMPT(wash_v4) 为**标签直出**：强模型直接输出空瓶/纵深/场景三类摆拍标签 + is_screen，
-无需 2B 的观察补偿层；场景另保留 scene 枚举做白名单交叉核对（QA 旗标）。
-
-三态伪标签
-----------
-每类 positive(1) / negative(0) / unknown("")；unknown（遮挡/不可判/拍屏不适用）**排除出
-训练**，绝不当负样本——不把“没查”洗成“没问题”。这是“按片启用字段”质量闸的数据基础。
-
-用法
-----
-    # 先空跑：验证抽样与图片定位，不调 API、不花额度
-    python step5_vlm_pseudo.py --dry-run
-    # 填好 config.json 的 wash.api.model（必须视觉模型，如 qwen-vl-max），再配 key
-    #   推荐：仓库根 .env 写 DASHSCOPE_API_KEY=sk-xxxx（common.load_env 自动读取，已 gitignore）
-    #   或临时环境变量：  PowerShell:  $env:DASHSCOPE_API_KEY="sk-xxxx"
-    python step5_vlm_pseudo.py
-    python step5_vlm_pseudo.py --total 50 --model qwen-vl-max   # 覆盖参数
-    python step5_vlm_pseudo.py --reasoning-effort high           # GPT 系思考强度（reasoning_effort），缺省=模型默认档
-    python step5_vlm_pseudo.py --ids-file outputs/wash_rep_ids.txt  # 只洗名单（代表图，去重后每图一张）
-    python step5_vlm_pseudo.py                                  # 重跑只跳过成功行，失败行自动重跑
-    python step5_vlm_pseudo.py --keep-failed                     # 旧行为：已有行（含失败）全跳过
-
-申请清单：阿里云账号+实名 → 开通百炼 → 创建 API-KEY → 选对**视觉**模型并确认其免费额度
-→ 出域许可覆盖该服务商。文本旗舰（qwen-max 系）看不了图，不能用于洗数据。
-"""
+"""步骤⑤ 默认 wash_v5。--dry-run 预检，--run 续洗，--check 校验。历史入口 --legacy-v4。"""
 from __future__ import annotations
 
 import argparse
@@ -57,7 +18,7 @@ import common
 
 # 正常 import audit 包（vlm.py 有相对导入，不能按文件路径加载）；__init__ 轻量无 torch。
 sys.path.insert(0, str(common.AUDIT))
-from audit import vlm                                 # noqa: E402
+from audit import round7, vlm                                 # noqa: E402
 from audit.logutil import get_logger, setup_logging   # noqa: E402
 
 log = get_logger("wash")
@@ -66,7 +27,9 @@ log = get_logger("wash")
 _SCENE_KNOWN = vlm.SCENE_WHITELIST | {
     "snack_shelf", "other_shelf", "counter", "table", "outdoor", "storage", "screen", "other"}
 
-PROMPT_VERSION = "wash_v4"
+PROMPT_VERSION = round7.WASH_VERSION
+WASH_PROMPT = round7.WASH_PROMPT
+LEGACY_VERSION = "wash_v4"
 
 # 洗数据提示词（标签直出）：强模型直接打摆拍三类标签，口径写进提示词；看不清填 unknown，禁止猜测。
 # 空瓶≥1 即实锤（不设数量门槛）；纵深三态（遮挡=unknown）；场景白名单制；is_screen 作拍屏幕信号+摆拍护栏。
@@ -75,7 +38,7 @@ PROMPT_VERSION = "wash_v4"
 # 空瓶条款暂不动：业务表「空瓶」口径与导师定义是否同义尚未人工裁决，改了会污染对比归因。
 # wash_v4 只改场景条款（单变量）：补齐与推理问卷(audit/audit/prompt_vlm.json)的两处口径——
 # 冰柜顶/盖上摆瓶不算饮料冰柜（归 counter/table=场景错误）、割箱堆箱仅认割箱露出饮料的堆放。
-WASH_PROMPT = """你是零售巡店图像审核员，直接给图片打摆拍问题标签。先看清证据再下结论，看不清的填 unknown，禁止猜测。
+LEGACY_PROMPT = """你是零售巡店图像审核员，直接给图片打摆拍问题标签。先看清证据再下结论，看不清的填 unknown，禁止猜测。
 元气森林产品：气泡水、外星人电解质水、维C水、维B水、冰茶、好望水。
 标签口径：
 - empty_bottle（空瓶）：陈列面出现≥1支无液体透明空瓶即 true（1支也实锤），没有=false。密封透明瓶默认有液体，仅当液面线清晰可见(低于瓶肩)或瓶口敞开/瓶身压瘪才算空瓶。
@@ -155,6 +118,17 @@ def _tri_bool(x):
 
 
 def derive_tri_state(p: dict) -> dict:
+    """v5 有效三态；缺失或矛盾的记录不产生任何训练标签。"""
+    from wash_v5 import tri
+    answer, issues = round7.from_wash(p)
+    values = {} if issues else tri(answer)
+    result = {k: values.get("pseudo_" + k, "") for k in
+              ("scene", "depth", "empty", "screen", "other_beverage")}
+    result["disagree"] = int("conflict:scene_error" in issues)
+    return result
+
+
+def legacy_tri_state(p: dict) -> dict:
     """从模型直出标签推导每类三态伪标签（标签直出口径）。
 
     1=positive, 0=negative, ""=unknown/不适用/模型未说（排除出训练）。
@@ -180,7 +154,7 @@ def derive_tri_state(p: dict) -> dict:
     return out
 
 
-def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
+def call_cloud(api: dict, im: Image.Image, api_key: str, *, prompt=WASH_PROMPT) -> dict:
     """OpenAI 兼容 /chat/completions 调用云端 VL，返回 {status, parsed/raw, error}。
 
     复用 vlm._b64 缩略图与 VLMClient._parse 解析，保证与识别链路同一套信封/解析口径。
@@ -190,7 +164,7 @@ def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
     payload = {
         "model": api["model"],
         "messages": [{"role": "user", "content": [
-            {"type": "text", "text": WASH_PROMPT},
+            {"type": "text", "text": prompt},
             {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
         ]}],
         "stream": False,
@@ -215,12 +189,12 @@ def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
             r = requests.post(endpoint, json=payload, headers=headers,
                               timeout=int(api.get("timeout", 120)))
             if r.status_code != 200:
-                last_err = f"HTTP {r.status_code}: {r.text[:300]}"
+                last_err = f"HTTP {r.status_code}: {r.text[:300].replace(api_key, '[redacted]')}"
                 log.error("[cloud] %s", last_err)
                 if r.status_code in (429, 500, 502, 503) and attempt < retries:
                     time.sleep(2 * (attempt + 1))
                     continue
-                return {"status": "error", "error": last_err}
+                return {"status": "error", "error": last_err, "http_status": r.status_code}
             data = r.json()
             choice = (data.get("choices") or [{}])[0]
             msg = choice.get("message", {}) or {}
@@ -239,12 +213,17 @@ def call_cloud(api: dict, im: Image.Image, api_key: str) -> dict:
             reasoning_tokens = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
             log.debug("[cloud] finish_reason=%s completion_tokens=%s reasoning_tokens=%s thinking_len=%s",
                       finish, usage.get("completion_tokens"), reasoning_tokens, len(thinking))
-            parsed = vlm.VLMClient._parse(text)
+            if prompt == WASH_PROMPT:
+                if finish not in (None, "", "stop", "eos", "eos_token"):
+                    return {"status": "incomplete", "error": f"finish={finish}", "raw": text}
+                parsed = round7.Round7Client._parse(text)
+            else:
+                parsed = vlm.VLMClient._parse(text)
             if parsed.get("parse_error"):
-                return {"status": "parse_error", "error": "输出无法解析为 JSON", "raw": text[:300]}
-            return {"status": "ok", "parsed": parsed, "raw": text[:300]}
+                return {"status": "parse_error", "error": "输出无法解析为 JSON", "raw": text}
+            return {"status": "ok", "parsed": parsed, "raw": text}
         except Exception as e:
-            last_err = str(e)
+            last_err = str(e).replace(api_key, "[redacted]")
             log.error("[cloud] 调用异常（第 %s 次）：%s", attempt + 1, last_err)
             if attempt < retries:
                 time.sleep(2 * (attempt + 1))
@@ -407,7 +386,8 @@ def archive_other_versions(csv_path, jsonl_path, cur_ver: str) -> tuple:
     return len(old), sum(len(v) for v in jold.values()), files
 
 
-def main() -> int:
+def legacy_main() -> int:
+    PROMPT_VERSION = LEGACY_VERSION
     ap = argparse.ArgumentParser(description="Data_Cleaning ⑤VLM 预标（云端 VL 五类伪标签）")
     ap.add_argument("--total", type=int, default=None, help="覆盖抽样总数")
     ap.add_argument("--model", default=None, help="覆盖视觉模型 id（必须支持图片输入）")
@@ -442,7 +422,7 @@ def main() -> int:
         pass
     setup_logging(args.log_level)
 
-    cfg = common.load_config().get("wash", {})
+    cfg = common.load_config()["wash_v4"]
     api = dict(cfg.get("api", {}))
     samp = dict(cfg.get("sample", {}))
     if args.model:
@@ -635,7 +615,7 @@ def main() -> int:
                 continue
             log.info("[%s/%s] %s stratum=%s 调用 %s ...",
                      i, len(valid), iid, r.get("stratum"), api["model"])
-            res = call_cloud(api, im, api_key)
+            res = call_cloud(api, im, api_key, prompt=LEGACY_PROMPT)
             status = res["status"]
             stats[status] += 1
             row = {k: "" for k in CSV_FIELDS}
@@ -658,7 +638,7 @@ def main() -> int:
                 if missing:
                     row["missing_fields"] = ";".join(missing)
                     log.warning("[wash] %s 模型缺字段 %s → 对应标签置 unknown（绝不当负例）", iid, missing)
-                tri = derive_tri_state(p)
+                tri = legacy_tri_state(p)
                 row["pseudo_scene"] = tri["scene"]
                 row["pseudo_depth"] = tri["depth"]
                 row["pseudo_empty"] = tri["empty"]
@@ -718,6 +698,14 @@ def main() -> int:
         "mode": mode, "csv": str(csv_path), "run_dir": str(run_dir),
     })
     return 0
+
+
+def main():
+    if "--legacy-v4" in sys.argv:
+        sys.argv.remove("--legacy-v4")
+        return legacy_main()
+    import wash_v5
+    return wash_v5.main(call_cloud)
 
 
 if __name__ == "__main__":

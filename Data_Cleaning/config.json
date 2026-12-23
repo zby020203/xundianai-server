@@ -43,6 +43,28 @@
   "jpeg_quality": 92,
   "wash": {
     "api": {
+      "base_url": "https://api.foxapi.cn/v1",
+      "model": "gpt-6.3-astra",
+      "api_key_env": "GPT_RELAY_API_KEY",
+      "temperature": 0,
+      "max_tokens": 4096,
+      "timeout": 180,
+      "image_max_side": 1024,
+      "reasoning_effort": "high",
+      "enable_thinking": false,
+      "delay_seconds": 1,
+      "retries": 2
+    },
+    "sample": {
+      "total": 8165,
+      "mode": "worklist"
+    },
+    "prompt_version": "wash_v5",
+    "output_csv": "wash_v5/wash_pseudo_v5.csv",
+    "output_jsonl": "wash_v5/wash_pseudo_raw_v5.jsonl"
+  },
+  "wash_v4": {
+    "api": {
       "base_url": "http://10.201.224.25:1111/v1",
       "model": "qwen4-max",
       "api_key_env": "DASHSCOPE_API_KEY",
